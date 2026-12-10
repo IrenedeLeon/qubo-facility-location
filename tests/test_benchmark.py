@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.benchmark import (
+from src.analysis.benchmark import (
     compute_feasible_optimal_cost,
     generate_assignment_costs,
 )

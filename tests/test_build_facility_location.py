@@ -3,7 +3,7 @@
 import unittest
 import dimod
 
-from src.build_facility_location import (
+from src.core.build_facility_location import (
     build_assignment_penalty,
     build_cost,
     build_open_facility_penalty,

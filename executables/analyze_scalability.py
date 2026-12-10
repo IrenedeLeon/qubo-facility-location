@@ -6,15 +6,15 @@ from time import perf_counter
 
 import pandas as pd
 
-from src.annealing_analysis import analyze_simulated_annealing_runs
-from src.benchmark import (
+from src.analysis.annealing_analysis import analyze_simulated_annealing_runs
+from src.analysis.benchmark import (
     OPENING_COSTS,
     compute_feasible_optimal_cost,
     generate_assignment_costs,
 )
-from src.build_facility_location import build_facility_location_bqm
-from src.constraint_validation import is_feasible
-from src.solvers import solve_exact
+from src.core.build_facility_location import build_facility_location_bqm
+from src.core.constraint_validation import is_feasible
+from src.core.solvers import solve_exact
 
 
 NUM_CLIENTS_VALUES = [

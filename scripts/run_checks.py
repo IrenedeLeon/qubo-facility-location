@@ -10,7 +10,7 @@ import sys
 # =============================
 ENV_NAME = "qubo-facility-location"
 PYLINT_MIN_SCORE = 6.5
-COVERAGE_MIN = 65
+COVERAGE_MIN = 90
 STEPS = 4
 
 
@@ -277,6 +277,7 @@ def main() -> int:
         [
             "coverage",
             "run",
+            "--source=src",
             "-m",
             "unittest",
             "discover",

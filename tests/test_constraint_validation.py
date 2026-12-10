@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.constraint_validation import is_feasible
+from src.core.constraint_validation import is_feasible
 
 
 NUM_CLIENTS = 3

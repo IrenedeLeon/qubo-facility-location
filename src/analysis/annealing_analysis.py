@@ -6,12 +6,12 @@ from typing import Any
 import dimod
 import numpy as np
 
-from src.analysis import (
+from src.analysis.metrics import (
     compute_feasibility_rate,
     compute_mean_energy,
     compute_optimal_rate,
 )
-from src.solvers import solve_simulated_annealing
+from src.core.solvers import solve_simulated_annealing
 
 
 def analyze_simulated_annealing_run(

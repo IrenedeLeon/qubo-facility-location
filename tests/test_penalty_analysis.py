@@ -2,7 +2,7 @@
 
 import unittest
 
-from src.penalty_analysis import analyze_penalty_configuration
+from src.analysis.penalty_analysis import analyze_penalty_configuration
 
 
 class TestPenaltyAnalysis(unittest.TestCase):

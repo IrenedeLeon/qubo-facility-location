@@ -5,16 +5,16 @@ from typing import Any
 
 import pandas as pd
 
-from src.annealing_analysis import analyze_simulated_annealing_runs
-from src.build_facility_location import (
+from src.analysis.annealing_analysis import analyze_simulated_annealing_runs
+from src.core.build_facility_location import (
     build_assignment_penalty,
     build_cost,
     build_open_facility_penalty,
     build_variables,
 )
 from src.configuration import load_configuration
-from src.constraint_validation import is_feasible
-from src.solvers import solve_exact
+from src.core.constraint_validation import is_feasible
+from src.core.solvers import solve_exact
 
 
 CONFIG_PATH = Path("configs/problem_configuration.yml")

@@ -6,6 +6,17 @@ from typing import Any
 import dimod
 
 
+def count_total_samples(sampleset: dimod.SampleSet) -> int:
+    """Count all sampled reads, including repeated occurrences."""
+
+    total_samples = int(sum(sampleset.record.num_occurrences))
+
+    if total_samples <= 0:
+        raise ValueError("SampleSet must contain at least one sample.")
+
+    return total_samples
+
+
 def compute_mean_energy(sampleset: dimod.SampleSet) -> float:
     """Compute the mean energy across all sampled reads.
 
@@ -15,7 +26,7 @@ def compute_mean_energy(sampleset: dimod.SampleSet) -> float:
     Returns:
         Mean energy weighted by the number of occurrences.
     """
-    total_samples = len(sampleset)
+    total_samples = count_total_samples(sampleset)
 
     total_energy = sum(
         record.energy * record.num_occurrences
@@ -24,7 +35,8 @@ def compute_mean_energy(sampleset: dimod.SampleSet) -> float:
         )
     )
 
-    return total_energy / total_samples
+    return float(total_energy / total_samples)
+
 
 def compute_optimal_rate(
     sampleset: dimod.SampleSet,
@@ -41,6 +53,8 @@ def compute_optimal_rate(
     Returns:
         Number of optimal samples and fraction of samples that are optimal.
     """
+    total_samples = count_total_samples(sampleset)
+
     num_optimal = sum(
         record.num_occurrences
         for record in sampleset.data(
@@ -49,9 +63,9 @@ def compute_optimal_rate(
         if abs(record.energy - optimal_energy) < tolerance
     )
 
-    optimal_rate = num_optimal / len(sampleset)
+    optimal_rate = num_optimal / total_samples
 
-    return num_optimal, optimal_rate
+    return int(num_optimal), float(optimal_rate)
 
 
 def compute_feasibility_rate(
@@ -67,6 +81,8 @@ def compute_feasibility_rate(
     Returns:
         Number of feasible samples and fraction of samples that are feasible.
     """
+    total_samples = count_total_samples(sampleset)
+
     num_feasible = sum(
         record.num_occurrences
         for record in sampleset.data(
@@ -75,6 +91,6 @@ def compute_feasibility_rate(
         if feasibility_check(record.sample)
     )
 
-    feasibility_rate = num_feasible / len(sampleset)
+    feasibility_rate = num_feasible / total_samples
 
-    return num_feasible, feasibility_rate
+    return int(num_feasible), float(feasibility_rate)

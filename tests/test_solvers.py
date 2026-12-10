@@ -4,7 +4,7 @@ import unittest
 
 import dimod
 
-from src.solvers import solve_exact, solve_simulated_annealing
+from src.core.solvers import solve_exact, solve_simulated_annealing
 
 
 class TestSolvers(unittest.TestCase):

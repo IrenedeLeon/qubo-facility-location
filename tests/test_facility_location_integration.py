@@ -2,14 +2,14 @@
 
 import unittest
 
-from src.build_facility_location import (
+from src.core.build_facility_location import (
     build_assignment_penalty,
     build_cost,
     build_open_facility_penalty,
     build_variables,
 )
-from src.constraint_validation import is_feasible
-from src.solvers import solve_exact
+from src.core.constraint_validation import is_feasible
+from src.core.solvers import solve_exact
 
 
 class TestFacilityLocationIntegration(unittest.TestCase):
