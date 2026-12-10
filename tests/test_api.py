@@ -1,0 +1,242 @@
+"""Integration tests for the facility location REST API."""
+
+import unittest
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+
+from api.main import app
+
+
+class TestOptimizationAPI(unittest.TestCase):
+    """Test the optimization API endpoints."""
+
+    def setUp(self) -> None:
+        """Initialize the test client and a valid request."""
+
+        self.client = TestClient(app)
+
+        self.payload = {
+            "opening_costs": [8.0, 6.0],
+            "assignment_costs": [
+                [2.0, 5.0],
+                [3.0, 2.0],
+                [4.0, 3.0],
+            ],
+            "assignment_penalty_strength": 10.0,
+            "open_penalty_strength": 10.0,
+            "solver": "exact",
+            "num_reads": 100,
+        }
+
+        self.endpoint = "/optimization/solve"
+
+    def test_health(self) -> None:
+        """Check that the API is available."""
+
+        response = self.client.get("/health")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), {"status": "online"})
+
+    def test_exact_optimization(self) -> None:
+        """Solve a small problem using ExactSolver."""
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        result = response.json()
+
+        self.assertEqual(result["solver"], "exact")
+        self.assertEqual(result["num_clients"], 3)
+        self.assertEqual(result["num_facilities"], 2)
+        self.assertEqual(result["num_variables"], 8)
+        self.assertAlmostEqual(result["best_energy"], 16.0)
+        self.assertTrue(result["is_feasible"])
+
+    def test_simulated_annealing(self) -> None:
+        """Solve a problem using simulated annealing."""
+
+        self.payload["solver"] = "simulated_annealing"
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        result = response.json()
+
+        self.assertEqual(result["solver"], "simulated_annealing")
+        self.assertEqual(result["num_variables"], 8)
+        self.assertGreaterEqual(
+            result["best_energy"],
+            16.0 - 1e-9,
+        )
+        self.assertGreaterEqual(result["feasibility_rate"], 0.0)
+        self.assertLessEqual(result["feasibility_rate"], 1.0)
+
+        self.assertAlmostEqual(
+            result["feasibility_rate"],
+            result["num_feasible"] / 100,
+        )
+
+    def test_default_parameters(self) -> None:
+        """Check that optional parameters have default values."""
+
+        response = self.client.post(
+            self.endpoint,
+            json={
+                "opening_costs": [8.0, 6.0],
+                "assignment_costs": [
+                    [2.0, 5.0],
+                    [3.0, 2.0],
+                    [4.0, 3.0],
+                ],
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["solver"],
+            "simulated_annealing",
+        )
+
+    def test_negative_cost(self) -> None:
+        """Reject negative opening costs."""
+
+        self.payload["opening_costs"] = [-8.0, 6.0]
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_invalid_solver(self) -> None:
+        """Reject unsupported solvers."""
+
+        self.payload["solver"] = "quantum"
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_unknown_field(self) -> None:
+        """Reject unexpected request fields."""
+
+        self.payload["unknown_parameter"] = 10
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_missing_required_field(self) -> None:
+        """Reject requests with missing required fields."""
+
+        del self.payload["opening_costs"]
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_incompatible_dimensions(self) -> None:
+        """Reject incompatible problem dimensions."""
+
+        self.payload["opening_costs"] = [8.0, 6.0, 4.0]
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+        self.assertEqual(
+            response.json()["detail"],
+            "Each assignment cost row must match "
+            "the number of facilities.",
+        )
+
+    def test_exact_variable_limit(self) -> None:
+        """Reject problems exceeding the ExactSolver limit."""
+
+        self.payload["assignment_costs"] = [
+            [2.0, 5.0] for _ in range(10)
+        ]
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_simulated_annealing_reads_limit(self) -> None:
+        """Reject excessive simulated annealing reads."""
+
+        self.payload["solver"] = "simulated_annealing"
+        self.payload["num_reads"] = 1001
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+    def test_invalid_reads_type(self) -> None:
+        """Reject string and boolean values for num_reads."""
+
+        for invalid_value in ("100", True):
+            with self.subTest(value=invalid_value):
+                self.payload["num_reads"] = invalid_value
+
+                response = self.client.post(
+                    self.endpoint,
+                    json=self.payload,
+                )
+
+                self.assertEqual(response.status_code, 422)
+
+    @patch("api.routers.optimization.solve_facility_location")
+    def test_internal_error(self, mock_workflow) -> None:
+        """Ensure internal errors are not classified as HTTP 422."""
+
+        mock_workflow.side_effect = ValueError(
+            "Internal solver failure"
+        )
+
+        client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        response = client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 500)
+        self.assertNotIn(
+            "Internal solver failure",
+            response.text,
+        )
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -230,6 +230,7 @@ def main() -> int:
         [
             "pylint",
             "src/",
+            "api",
             "executables/",
             "tests/",
             "scripts/",
@@ -254,6 +255,7 @@ def main() -> int:
         [
             "mypy",
             "src/",
+            "api",
             "tests/",
             "executables/",
             "scripts/",
@@ -277,7 +279,7 @@ def main() -> int:
         [
             "coverage",
             "run",
-            "--source=src",
+            "--source=src,api",
             "-m",
             "unittest",
             "discover",
