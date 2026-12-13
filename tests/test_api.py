@@ -237,6 +237,36 @@ class TestOptimizationAPI(unittest.TestCase):
             response.text,
         )
 
+    def test_decoded_solution(self):
+        response = self.client.post(
+            "/optimization/solve",
+            json={
+                "opening_costs": [8, 6],
+                "assignment_costs": [
+                    [2, 5],
+                    [3, 2],
+                    [4, 3],
+                ],
+                "solver": "exact",
+            },
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+        decoded = response.json()["decoded_solution"]
+
+        self.assertEqual(decoded["open_facilities"], [1])
+        self.assertEqual(decoded["closed_facilities"], [0])
+
+        self.assertEqual(
+            decoded["client_assignments"],
+            {
+                "0": [1],
+                "1": [1],
+                "2": [1],
+            },
+        )
+
 
 if __name__ == "__main__":
     unittest.main()

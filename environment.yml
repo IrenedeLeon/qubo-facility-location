@@ -22,3 +22,5 @@ dependencies:
       - uvicorn[standard]
       - pydantic
       - httpx
+      - streamlit
+      - requests

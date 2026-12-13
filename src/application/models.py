@@ -1,10 +1,15 @@
 """Data models for facility location optimization."""
 
-from typing import Literal, TypedDict
+from typing import TypedDict
 
+from contracts.types import SolverType
 
-SolverType = Literal["exact", "simulated_annealing"]
+class DecodedSolution(TypedDict):
+    """Interpretable facility location decisions."""
 
+    open_facilities: list[int]
+    closed_facilities: list[int]
+    client_assignments: dict[int, list[int]]
 
 class OptimizationResult(TypedDict):
     """Structured result of a facility location optimization."""
@@ -19,3 +24,4 @@ class OptimizationResult(TypedDict):
     num_feasible: int
     feasibility_rate: float
     mean_energy: float
+    decoded_solution: DecodedSolution

@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, HTTPException
 
-from api.schemas import OptimizationRequest, OptimizationResponse
+from contracts.schemas import OptimizationRequest, OptimizationResponse
 from src.application.exceptions import OptimizationValidationError
 from src.application.workflow import solve_facility_location
 
@@ -33,4 +33,4 @@ def solve(request: OptimizationRequest) -> OptimizationResponse:
             detail=str(exc),
         ) from exc
 
-    return OptimizationResponse(**result)
+    return OptimizationResponse.model_validate(result)

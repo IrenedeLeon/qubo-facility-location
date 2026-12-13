@@ -2,7 +2,7 @@
 
 from math import isfinite
 
-from src.application.models import SolverType
+from contracts.types import SolverType
 from src.application.exceptions import OptimizationValidationError
 
 MAX_EXACT_VARIABLES = 16

@@ -1,7 +1,8 @@
 """End-to-end facility location optimization workflow."""
 
 from collections.abc import Mapping
-from src.application.models import OptimizationResult, SolverType
+from contracts.types import SolverType
+from src.application.models import OptimizationResult
 
 from src.core.build_facility_location import build_facility_location_bqm
 from src.core.solvers import solve_exact, solve_simulated_annealing
@@ -11,6 +12,8 @@ from src.analysis.metrics import (
     compute_mean_energy,
 )
 from src.application.input_validation import validate_optimization_inputs
+from src.application.solution_decoder import decode_solution
+
 
 def solve_facility_location(
     opening_costs: list[float],
@@ -86,6 +89,12 @@ def solve_facility_location(
 
     mean_energy = compute_mean_energy(sampleset)
 
+    decoded_solution = decode_solution(
+            sample=sample,
+            num_clients=num_clients,
+            num_facilities=num_facilities,
+        )
+
     # 8. Return structured results
     return {
         "solver": solver,
@@ -98,4 +107,5 @@ def solve_facility_location(
         "num_feasible": int(num_feasible),
         "feasibility_rate": float(feasibility_rate),
         "mean_energy": float(mean_energy),
+        "decoded_solution": decoded_solution,
     }

@@ -4,7 +4,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.application.models import SolverType
+from contracts.types import SolverType
 
 
 Cost = Annotated[
@@ -16,7 +16,6 @@ Penalty = Annotated[
     float,
     Field(gt=0, allow_inf_nan=False),
 ]
-
 
 class OptimizationRequest(BaseModel):
     """Input data for a facility location optimization."""
@@ -35,6 +34,12 @@ class OptimizationRequest(BaseModel):
 
     num_reads: int = Field(default=100, ge=1, strict=True)
 
+class DecodedSolutionResponse(BaseModel):
+    """Decoded facility location decisions."""
+
+    open_facilities: list[int]
+    closed_facilities: list[int]
+    client_assignments: dict[int, list[int]]
 
 class OptimizationResponse(BaseModel):
     """Results returned by the optimization API."""
@@ -49,3 +54,4 @@ class OptimizationResponse(BaseModel):
     num_feasible: int
     feasibility_rate: float
     mean_energy: float
+    decoded_solution: DecodedSolutionResponse
