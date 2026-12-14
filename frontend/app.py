@@ -5,12 +5,26 @@ import pandas as pd
 
 import requests
 
-from frontend.api_client import solve_optimization
+from frontend.history import find_matching_runs
+from frontend.execution import execute_optimization
+
+from frontend.errors import get_http_error_message
 
 from pydantic import ValidationError
 
 from contracts.schemas import OptimizationRequest
 
+from typing import cast
+
+from contracts.types import SolverType
+
+DEFAULT_OPENING_COSTS = [8.0, 6.0]
+
+DEFAULT_ASSIGNMENT_COSTS = [
+    [2.0, 5.0],
+    [3.0, 2.0],
+    [4.0, 3.0],
+]
 
 st.set_page_config(
     page_title="Facility Location Optimizer",
@@ -19,6 +33,15 @@ st.set_page_config(
 
 if "last_run" not in st.session_state:
     st.session_state.last_run = None
+
+if "history" not in st.session_state:
+    st.session_state.history = []
+
+if "pending_request" not in st.session_state:
+    st.session_state.pending_request = None
+
+if "selected_run_id" not in st.session_state:
+    st.session_state.selected_run_id = None
 
 st.title("Facility Location Optimizer")
 st.caption("QUBO-based optimization")
@@ -49,9 +72,12 @@ st.metric("Total binary variables for the QUBO problem", num_variables)
 
 st.header("Solver configuration")
 
-solver = st.selectbox(
-    "Solver",
-    options=["simulated_annealing", "exact"],
+solver = cast(
+    SolverType,
+    st.selectbox(
+        "Solver",
+        options=["simulated_annealing", "exact"],
+    ),
 )
 
 num_reads = 100
@@ -75,7 +101,15 @@ if not solver_compatible:
 
 
 assignment_costs = pd.DataFrame(
-    0.0,
+    [
+        [
+            DEFAULT_ASSIGNMENT_COSTS[i][j]
+            if i < 3 and j < 2
+            else 0.0
+            for j in range(num_facilities)
+        ]
+        for i in range(num_clients)
+    ],
     index=[
         f"Client {i + 1}"
         for i in range(num_clients)
@@ -99,8 +133,11 @@ with st.form("optimization_form"):
         with column:
             cost = st.number_input(
                 f"Facility {j + 1}",
-                min_value=0.0,
-                value=10.0,
+                value=(
+                    DEFAULT_OPENING_COSTS[j]
+                    if j < len(DEFAULT_OPENING_COSTS)
+                    else 10.0
+                ),
                 key=f"opening_{j}",
             )
             opening_costs.append(cost)
@@ -136,7 +173,12 @@ with st.form("optimization_form"):
         disabled=not solver_compatible,
     )
 
+request_to_execute = None
+
 if submitted:
+
+    st.session_state.pending_request = None
+
     try:
         request = OptimizationRequest(
             opening_costs=opening_costs,
@@ -156,44 +198,129 @@ if submitted:
             )
 
     else:
-        try:
-            with st.spinner("Running optimization..."):
-                result = solve_optimization(request)
+        matching_runs = find_matching_runs(
+            request=request,
+            history=st.session_state.history,
+        )
 
-        except requests.exceptions.ConnectionError:
-            st.error("Could not connect to the backend.")
-
-        except requests.exceptions.Timeout:
-            st.error("The optimization request timed out.")
-
-        except requests.exceptions.HTTPError as exc:
-            st.error(f"Backend error: {exc}")
-
-        except ValidationError:
-            st.error("Invalid response received from the backend.")
-
-        except requests.exceptions.RequestException:
-            st.error("An unexpected communication error occurred.")
-
+        if matching_runs:
+            st.session_state.pending_request = request
         else:
-            st.session_state.last_run = {
-                "request": request,
-                "result": result,
-            }
+            request_to_execute = request
+
+
+if st.session_state.pending_request is not None:
+
+    pending_request = st.session_state.pending_request
+
+    matching_runs = find_matching_runs(
+        request=pending_request,
+        history=st.session_state.history,
+    )
+
+    st.info(
+        f"Found {len(matching_runs)} previous runs "
+        "with identical parameters."
+    )
+
+    matching_ids = [
+        run["run_id"]
+        for run in matching_runs
+    ]
+
+    reuse_id = st.selectbox(
+        "Select a previous result",
+        options=matching_ids,
+        format_func=lambda run_id: f"Run {run_id}",
+        key="reuse_run_id",
+    )
+
+    with st.expander("Pending optimization parameters"):
+        st.json(pending_request.model_dump(mode="json"))
+
+    col1, col2, col3 = st.columns(3)
+
+    with col1:
+        if st.button("Reuse previous result"):
+            st.session_state.selected_run_id = reuse_id
+            st.session_state.pending_request = None
+            st.rerun()
+
+    with col2:
+        if st.button("Run again"):
+            request_to_execute = pending_request
+            st.session_state.pending_request = None
+
+    with col3:
+        if st.button("Cancel"):
+            st.session_state.pending_request = None
+            st.rerun()
+
+
+if request_to_execute is not None:
+
+    try:
+        with st.spinner("Running optimization..."):
+            run = execute_optimization(
+                request=request_to_execute,
+                run_id=len(st.session_state.history) + 1,
+            )
+
+    except requests.exceptions.Timeout:
+        st.error("The optimization request timed out.")
+
+    except requests.exceptions.ConnectionError:
+        st.error("Could not connect to the backend.")
+
+    except requests.exceptions.HTTPError as exc:
+        st.error(get_http_error_message(exc))
+
+    except ValidationError:
+        st.error("Invalid response received from the backend.")
+
+    except requests.exceptions.RequestException:
+        st.error("An unexpected communication error occurred.")
+
+    else:
+        st.session_state.history.append(run)
+        st.session_state.last_run = run
+        st.session_state.selected_run_id = run["run_id"]
+        st.rerun()
 
 
 # Display the last successful optimization
-if st.session_state.last_run is not None:
+if st.session_state.history:
 
-    last_run = st.session_state.last_run
+    st.header("Select optimization run")
 
-    result = last_run["result"]
-    previous_request = last_run["request"]
+    run_ids = [
+        run["run_id"]
+        for run in st.session_state.history
+    ]
+
+    if st.session_state.selected_run_id not in run_ids:
+        st.session_state.selected_run_id = run_ids[-1]
+
+    selected_id = st.selectbox(
+        "Optimization run",
+        options=run_ids,
+        key="selected_run_id",
+        format_func=lambda run_id: f"Run {run_id}",
+    )
+
+    selected_run = next(
+        run
+        for run in st.session_state.history
+        if run["run_id"] == selected_id
+    )
+
+    result = selected_run["result"]
+    previous_request = selected_run["request"]
 
     st.header("Optimization results")
 
     st.caption(
-        "Results correspond to the last successful optimization."
+         f"Displaying optimization run {selected_id}."
     )
 
     if result.is_feasible:
@@ -266,3 +393,29 @@ if st.session_state.last_run is not None:
 
     with st.expander("Raw API response"):
         st.json(result.model_dump(mode="json"))
+
+if st.session_state.history:
+
+    st.header("Optimization history")
+
+    history_data = [
+        {
+            "Run": run["run_id"],
+            "Timestamp (UTC)": run["timestamp"].strftime(
+                "%Y-%m-%d %H:%M:%S"
+            ),
+            "Solver": run["request"].solver,
+            "Variables": run["result"].num_variables,
+            "Best energy": run["result"].best_energy,
+            "Mean energy": run["result"].mean_energy,
+            "Feasible": run["result"].is_feasible,
+            "API time (s)": round(run["execution_time"], 3),
+        }
+        for run in st.session_state.history
+    ]
+
+    st.dataframe(
+        pd.DataFrame(history_data),
+        hide_index=True,
+    )
+
