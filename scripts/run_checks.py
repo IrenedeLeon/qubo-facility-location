@@ -283,7 +283,8 @@ def main() -> int:
         [
             "coverage",
             "run",
-            "--source=src,api,contracts, frontend",
+            "--branch",
+            "--source=src,api,contracts,frontend",
             "-m",
             "unittest",
             "discover",
@@ -310,6 +311,7 @@ def main() -> int:
             "coverage",
             "report",
             "-m",
+            "--precision=2",
             f"--fail-under={COVERAGE_MIN}",
         ],
     )

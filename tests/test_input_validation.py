@@ -5,7 +5,10 @@ import unittest
 from src.application.input_validation import (
     validate_optimization_inputs,
 )
+from typing import cast
 
+from contracts.types import SolverType
+from src.application.exceptions import OptimizationValidationError
 
 class TestInputValidation(unittest.TestCase):
     """Tests for facility location input validation."""
@@ -211,6 +214,31 @@ class TestInputValidation(unittest.TestCase):
                     "simulated_annealing",
                     num_reads,
                 )
+
+    def test_unsupported_solver(self) -> None:
+        """Reject unsupported optimization solvers."""
+
+        unsupported_solver = cast(
+            SolverType,
+            "unsupported_solver",
+        )
+
+        with self.assertRaisesRegex(
+            OptimizationValidationError,
+            "Unsupported solver: unsupported_solver",
+        ):
+            validate_optimization_inputs(
+                opening_costs=[8.0, 6.0],
+                assignment_costs=[
+                    [2.0, 5.0],
+                    [3.0, 2.0],
+                    [4.0, 3.0],
+                ],
+                assignment_penalty_strength=10.0,
+                open_penalty_strength=10.0,
+                solver=unsupported_solver,
+                num_reads=100,
+            )
 
 
 if __name__ == "__main__":
