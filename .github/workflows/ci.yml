@@ -125,11 +125,11 @@ jobs:
         if: always()
         run: docker compose down
 
+    
   security:
     name: Dependency Security Audit
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    continue-on-error: true
 
     strategy:
       fail-fast: false
@@ -150,12 +150,31 @@ jobs:
       - name: Install pip-audit
         run: python -m pip install pip-audit
 
-      - name: Audit dependencies
+      - name: Generate full vulnerability report
+        continue-on-error: true
         run: |
           python -m pip_audit \
             -r requirements.${{ matrix.component }}.txt \
             --format json \
             --output audit-${{ matrix.component }}.json
+
+      - name: Enforce backend security policy
+        if: matrix.component == 'backend'
+        run: |
+          python -m pip_audit \
+            -r requirements.backend.txt
+
+      - name: Enforce frontend security policy
+        if: matrix.component == 'frontend'
+        run: |
+          # Temporary risk acceptance:
+          # CVE-2026-137940 affects Pillow ImageMath.
+          # No patched version identified as of 2026-12-22.
+          # No direct use of the affected functionality identified.
+          # Review before public deployment.
+          python -m pip_audit \
+            -r requirements.frontend.txt \
+            --ignore-vuln CVE-2026-137940
 
       - name: Upload audit report
         if: always()
@@ -163,3 +182,4 @@ jobs:
         with:
           name: security-audit-${{ matrix.component }}
           path: audit-${{ matrix.component }}.json
+          if-no-files-found: error
