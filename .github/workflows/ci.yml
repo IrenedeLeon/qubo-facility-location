@@ -1,0 +1,165 @@
+
+name: Continuous Integration
+
+on:
+  push:
+    branches:
+      - main
+      - "feature/**"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+
+  quality:
+    name: Code Quality and Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        shell: bash -el {0}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Conda environment
+        uses: conda-incubator/setup-miniconda@v3
+        with:
+          activate-environment: qubo-facility-location
+          environment-file: environment.yml
+          auto-activate-base: false
+          miniforge-version: latest
+
+      - name: Run quality checks
+        run: python scripts/run_checks.py
+
+      - name: Generate coverage report
+        run: coverage xml -o coverage.xml
+
+      - name: Upload coverage report
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-report
+          path: coverage.xml
+
+  docker:
+    name: Docker Build and Smoke Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+      - name: Build Docker images
+        run: docker compose build
+
+      - name: Start services
+        run: docker compose up -d --wait --wait-timeout 120
+
+      - name: Check backend health
+        run: |
+          docker compose exec -T frontend python -c "
+          import requests
+          response = requests.get('http://backend:8000/health', timeout=10)
+          response.raise_for_status()
+          assert response.json() == {'status': 'online'}
+          "
+
+      - name: Check frontend health
+        run: |
+          curl --fail --retry 10 --retry-connrefused \
+            --max-time 10 \
+            http://127.0.0.1:8501/_stcore/health
+
+      - name: Test optimization endpoint
+        run: |
+          docker compose exec -T frontend python - <<'PY'
+          import requests
+
+          payload = {
+              "opening_costs": [8.0, 6.0],
+              "assignment_costs": [
+                  [2.0, 5.0],
+                  [3.0, 2.0],
+                  [4.0, 3.0],
+              ],
+              "solver": "exact",
+          }
+
+          response = requests.post(
+              "http://backend:8000/optimization/solve",
+              json=payload,
+              timeout=60,
+          )
+
+          response.raise_for_status()
+          result = response.json()
+
+          assert result["num_variables"] == 8
+          assert result["is_feasible"]
+          assert abs(result["best_energy"] - 16.0) < 1e-9
+
+          print("Optimization smoke test passed.")
+          PY
+
+      - name: Show container logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Stop services
+        if: always()
+        run: docker compose down
+
+  security:
+    name: Dependency Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: true
+
+    strategy:
+      fail-fast: false
+      matrix:
+        component:
+          - backend
+          - frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install pip-audit
+        run: python -m pip install pip-audit
+
+      - name: Audit dependencies
+        run: |
+          python -m pip_audit \
+            -r requirements.${{ matrix.component }}.txt \
+            --format json \
+            --output audit-${{ matrix.component }}.json
+
+      - name: Upload audit report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-audit-${{ matrix.component }}
+          path: audit-${{ matrix.component }}.json
