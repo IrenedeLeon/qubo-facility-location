@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from api.main import app
 
+from api.routers.optimization import optimization_slot
 
 class TestOptimizationAPI(unittest.TestCase):
     """Test the optimization API endpoints."""
@@ -267,6 +268,132 @@ class TestOptimizationAPI(unittest.TestCase):
             },
         )
 
+    @patch("api.routers.optimization.solve_facility_location")
+    def test_schema_facility_limit(self, mock_workflow) -> None:
+        """Reject excessive facilities before invoking the workflow."""
+
+        self.payload["opening_costs"] = [1.0] * 501
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+        mock_workflow.assert_not_called()
+
+    @patch("api.routers.optimization.solve_facility_location")
+    def test_schema_client_limit(self, mock_workflow) -> None:
+        """Reject excessive clients before invoking the workflow."""
+
+        self.payload["assignment_costs"] = [[2.0, 5.0]] * 1000
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+        mock_workflow.assert_not_called()
+
+    @patch("api.routers.optimization.solve_facility_location")
+    def test_schema_assignment_row_limit(self, mock_workflow) -> None:
+        """Reject oversized assignment rows."""
+
+        self.payload["assignment_costs"] = [[1.0] * 501]
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+        mock_workflow.assert_not_called()
+
+    @patch("api.routers.optimization.solve_facility_location")
+    def test_schema_empty_assignment_row(self, mock_workflow) -> None:
+        """Reject empty assignment rows."""
+
+        self.payload["assignment_costs"] = [[]]
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+        mock_workflow.assert_not_called()
+
+    @patch("api.routers.optimization.solve_facility_location")
+    def test_service_busy(self, mock_workflow) -> None:
+        """Reject optimization requests when capacity is exhausted."""
+
+        acquired = optimization_slot.acquire(blocking=False)
+        self.assertTrue(acquired)
+
+        try:
+            response = self.client.post(
+                self.endpoint,
+                json=self.payload,
+            )
+
+            self.assertEqual(response.status_code, 503)
+            self.assertEqual(
+                response.json()["detail"],
+                "The optimization service is busy.",
+            )
+            mock_workflow.assert_not_called()
+
+        finally:
+            optimization_slot.release()
+
+    def test_slot_released_after_validation_error(self) -> None:
+        """Release optimization capacity after invalid inputs."""
+
+        invalid_payload = {
+            **self.payload,
+            "opening_costs": [8.0, 6.0, 4.0],
+        }
+
+        response = self.client.post(
+            self.endpoint,
+            json=invalid_payload,
+        )
+
+        self.assertEqual(response.status_code, 422)
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 200)
+
+    def test_slot_released_after_internal_error(self) -> None:
+        """Release optimization capacity after unexpected failures."""
+
+        client = TestClient(
+            app,
+            raise_server_exceptions=False,
+        )
+
+        with patch(
+            "api.routers.optimization.solve_facility_location",
+            side_effect=RuntimeError("Unexpected failure"),
+        ):
+            response = client.post(
+                self.endpoint,
+                json=self.payload,
+            )
+
+        self.assertEqual(response.status_code, 500)
+
+        response = self.client.post(
+            self.endpoint,
+            json=self.payload,
+        )
+
+        self.assertEqual(response.status_code, 200)
 
 if __name__ == "__main__":
     unittest.main()

@@ -21,13 +21,43 @@ def validate_optimization_inputs(
     """Validate problem dimensions, costs and solver settings."""
 
     if not opening_costs:
-        raise OptimizationValidationError("At least one facility is required.")
+        raise OptimizationValidationError(
+            "At least one facility is required."
+        )
 
     if not assignment_costs:
-        raise OptimizationValidationError("At least one client is required.")
+        raise OptimizationValidationError(
+            "At least one client is required."
+        )
 
     num_facilities = len(opening_costs)
     num_clients = len(assignment_costs)
+    num_variables = num_facilities * (num_clients + 1)
+
+    if solver == "exact":
+        if num_variables > MAX_EXACT_VARIABLES:
+            raise OptimizationValidationError(
+                f"ExactSolver supports at most "
+                f"{MAX_EXACT_VARIABLES} variables in this application."
+            )
+
+    elif solver == "simulated_annealing":
+        if num_variables > MAX_SA_VARIABLES:
+            raise OptimizationValidationError(
+                f"Simulated Annealing supports at most "
+                f"{MAX_SA_VARIABLES} variables in this application."
+            )
+
+        if type(num_reads) is not int or not 1 <= num_reads <= MAX_SA_READS:
+            raise OptimizationValidationError(
+                f"num_reads must be an integer between "
+                f"1 and {MAX_SA_READS}."
+            )
+
+    else:
+        raise OptimizationValidationError(
+            f"Unsupported solver: {solver}"
+        )
 
     for row in assignment_costs:
         if len(row) != num_facilities:
@@ -57,28 +87,4 @@ def validate_optimization_inputs(
             raise OptimizationValidationError(
                 "Penalty strengths must be finite and positive."
             )
-
-    num_variables = num_facilities * (num_clients + 1)
-
-    if solver == "exact":
-        if num_variables > MAX_EXACT_VARIABLES:
-            raise OptimizationValidationError(
-                f"ExactSolver supports at most "
-                f"{MAX_EXACT_VARIABLES} variables in this application."
-            )
-
-    elif solver == "simulated_annealing":
-        if num_variables > MAX_SA_VARIABLES:
-            raise OptimizationValidationError(
-                f"Simulated Annealing supports at most "
-                f"{MAX_SA_VARIABLES} variables in this application."
-            )
-
-        if type(num_reads) is not int or not 1 <= num_reads <= MAX_SA_READS:
-            raise OptimizationValidationError(
-                f"num_reads must be an integer between "
-                f"1 and {MAX_SA_READS}."
-            )
-
-    else:
-        raise OptimizationValidationError(f"Unsupported solver: {solver}")
+        

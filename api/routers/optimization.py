@@ -2,6 +2,8 @@
 
 from fastapi import APIRouter, HTTPException
 
+from threading import BoundedSemaphore
+
 from contracts.schemas import OptimizationRequest, OptimizationResponse
 from src.application.exceptions import OptimizationValidationError
 from src.application.workflow import solve_facility_location
@@ -12,10 +14,17 @@ router = APIRouter(
     tags=["Optimization"],
 )
 
+optimization_slot = BoundedSemaphore(value=1)
 
 @router.post("/solve", response_model=OptimizationResponse)
 def solve(request: OptimizationRequest) -> OptimizationResponse:
     """Solve a facility location optimization problem."""
+
+    if not optimization_slot.acquire(blocking=False):
+        raise HTTPException(
+            status_code=503,
+            detail="The optimization service is busy.",
+        )
 
     try:
         result = solve_facility_location(
@@ -27,10 +36,13 @@ def solve(request: OptimizationRequest) -> OptimizationResponse:
             num_reads=request.num_reads,
         )
 
+        return OptimizationResponse.model_validate(result)
+
     except OptimizationValidationError as exc:
         raise HTTPException(
             status_code=422,
             detail=str(exc),
         ) from exc
 
-    return OptimizationResponse.model_validate(result)
+    finally:
+        optimization_slot.release()

@@ -17,14 +17,28 @@ Penalty = Annotated[
     Field(gt=0, allow_inf_nan=False),
 ]
 
+MAX_FACILITIES = 500
+MAX_CLIENTS = 999
+
+AssignmentRow = Annotated[
+    list[Cost],
+    Field(min_length=1, max_length=MAX_FACILITIES),
+]
+
 class OptimizationRequest(BaseModel):
     """Input data for a facility location optimization."""
 
     model_config = ConfigDict(extra="forbid")
 
-    opening_costs: list[Cost] = Field(min_length=1)
+    opening_costs: list[Cost] = Field(
+        min_length=1,
+        max_length=MAX_FACILITIES,
+    )
 
-    assignment_costs: list[list[Cost]] = Field(min_length=1)
+    assignment_costs: list[AssignmentRow] = Field(
+        min_length=1,
+        max_length=MAX_CLIENTS,
+    )
 
     assignment_penalty_strength: Penalty = 10.0
 
