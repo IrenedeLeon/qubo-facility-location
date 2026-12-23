@@ -3,6 +3,7 @@
 import unittest
 
 from src.core.constraint_validation import is_feasible
+from tests.fixtures import reference_optimal_sample
 
 
 NUM_CLIENTS = 3
@@ -14,16 +15,7 @@ class TestConstraintValidation(unittest.TestCase):
 
     def test_feasible_solution(self) -> None:
         """A valid assignment to an open facility should be feasible."""
-        sample = {
-            "assignment_0_0": 0,
-            "assignment_0_1": 1,
-            "assignment_1_0": 0,
-            "assignment_1_1": 1,
-            "assignment_2_0": 0,
-            "assignment_2_1": 1,
-            "facility_0": 0,
-            "facility_1": 1,
-        }
+        sample = reference_optimal_sample()
 
         self.assertTrue(
             is_feasible(

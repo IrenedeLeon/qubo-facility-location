@@ -3,19 +3,18 @@
 import unittest
 
 from src.analysis.penalty_analysis import analyze_penalty_configuration
-
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
 
 class TestPenaltyAnalysis(unittest.TestCase):
     """Test penalty-strength behavior for the reference problem."""
 
     def setUp(self) -> None:
         """Define the reference facility location problem."""
-        self.opening_costs = [8.0, 6.0]
-        self.assignment_costs = [
-            [2.0, 5.0],
-            [3.0, 2.0],
-            [4.0, 3.0],
-        ]
+        self.opening_costs = reference_opening_costs()
+        self.assignment_costs = reference_assignment_costs()
 
     def test_open_penalty_below_threshold_has_infeasible_ground_state(
         self,

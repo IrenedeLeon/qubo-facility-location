@@ -7,6 +7,10 @@ from src.analysis.benchmark import (
     generate_assignment_costs,
 )
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
 
 class TestBenchmark(unittest.TestCase):
     """Test benchmark instance generation."""
@@ -17,11 +21,7 @@ class TestBenchmark(unittest.TestCase):
             num_clients=3,
         )
 
-        expected_costs = [
-            [2.0, 5.0],
-            [3.0, 2.0],
-            [4.0, 3.0],
-        ]
+        expected_costs = reference_assignment_costs()
 
         self.assertEqual(
             assignment_costs,
@@ -98,12 +98,8 @@ class TestBenchmark(unittest.TestCase):
     ) -> None:
         """Check the known optimum of the reference instance."""
         optimal_cost = compute_feasible_optimal_cost(
-            opening_costs=[8.0, 6.0],
-            assignment_costs=[
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            opening_costs=reference_opening_costs(),
+            assignment_costs=reference_assignment_costs(),
         )
 
         self.assertEqual(

@@ -6,12 +6,7 @@ from src.configuration import load_configuration
 from src.core.constraint_validation import is_feasible
 from src.core.solvers import (solve_exact, solve_simulated_annealing)
 
-from src.core.build_facility_location import (
-    build_assignment_penalty,
-    build_cost,
-    build_open_facility_penalty,
-    build_variables,
-)
+from src.core.build_facility_location import build_facility_location_model
 
 from src.analysis.metrics import (
     compute_feasibility_rate,
@@ -61,51 +56,14 @@ def main() -> None:
     print(f"  Assignment constraint: {assignment_penalty_strength}")
     print(f"  Open facility constraint: {open_penalty_strength}")
 
-    # Build binary variables
-    print("\nBuilding binary variables...")
+    print("\nBuilding and compiling QUBO Hamiltonian...")
 
-    assignments, facilities = build_variables(
-        num_clients=num_clients,
-        num_facilities=num_facilities,
-    )
-
-    # Build objective function
-    print("Building objective function...")
-
-    cost = build_cost(
-        assignments=assignments,
-        facilities=facilities,
+    model = build_facility_location_model(
         opening_costs=opening_costs,
         assignment_costs=assignment_costs,
+        assignment_penalty_strength=assignment_penalty_strength,
+        open_penalty_strength=open_penalty_strength,
     )
-
-    # Build constraint penalties
-    print("Building constraint penalties...")
-
-    assignment_penalty = build_assignment_penalty(
-        assignments=assignments,
-        penalty_strength=assignment_penalty_strength,
-    )
-
-    open_facility_penalty = build_open_facility_penalty(
-        assignments=assignments,
-        facilities=facilities,
-        penalty_strength=open_penalty_strength,
-    )
-
-    # Build Hamiltonian
-    print("Building QUBO Hamiltonian...")
-
-    hamiltonian = (
-        cost
-        + assignment_penalty
-        + open_facility_penalty
-    )
-
-    # Compile PyQUBO model
-    print("Compiling PyQUBO model...")
-
-    model = hamiltonian.compile()
 
     print("\nQUBO model compiled successfully.")
     print("=" * 60)

@@ -2,6 +2,12 @@
 
 import unittest
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+    reference_optimal_sample,
+)
+
 from src.application.workflow import solve_facility_location
 
 
@@ -10,14 +16,8 @@ class TestWorkflow(unittest.TestCase):
 
     def setUp(self) -> None:
         """Define a small facility location instance."""
-
-        self.opening_costs = [8.0, 6.0]
-
-        self.assignment_costs = [
-            [2.0, 5.0],
-            [3.0, 2.0],
-            [4.0, 3.0],
-        ]
+        self.opening_costs = reference_opening_costs()
+        self.assignment_costs = reference_assignment_costs()
 
     def test_exact_problem_dimensions(self) -> None:
         """Check problem dimensions returned by the workflow."""
@@ -54,16 +54,7 @@ class TestWorkflow(unittest.TestCase):
             solver="exact",
         )
 
-        expected_sample = {
-            "assignment_0_0": 0,
-            "assignment_0_1": 1,
-            "assignment_1_0": 0,
-            "assignment_1_1": 1,
-            "assignment_2_0": 0,
-            "assignment_2_1": 1,
-            "facility_0": 0,
-            "facility_1": 1,
-        }
+        expected_sample = reference_optimal_sample()
 
         self.assertEqual(result["sample"], expected_sample)
 

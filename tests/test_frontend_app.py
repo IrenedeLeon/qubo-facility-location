@@ -13,6 +13,11 @@ from contracts.schemas import (
     OptimizationResponse,
 )
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+    reference_optimal_sample,
+)
 
 APP_PATH = (
     Path(__file__).resolve().parents[1]
@@ -23,63 +28,57 @@ APP_PATH = (
 MOCK_SOLVER = "frontend.execution.solve_optimization"
 
 
-REFERENCE_RESPONSE = OptimizationResponse(
-    solver="exact",
-    num_clients=3,
-    num_facilities=2,
-    num_variables=8,
-    best_energy=16.0,
-    sample={
-        "facility_0": 0,
-        "facility_1": 1,
-        "assignment_0_0": 0,
-        "assignment_0_1": 1,
-        "assignment_1_0": 0,
-        "assignment_1_1": 1,
-        "assignment_2_0": 0,
-        "assignment_2_1": 1,
-    },
-    is_feasible=True,
-    num_feasible=10,
-    feasibility_rate=10 / 256,
-    mean_energy=46.5,
-    decoded_solution=DecodedSolutionResponse(
-        open_facilities=[1],
-        closed_facilities=[0],
-        client_assignments={
-            0: [1],
-            1: [1],
-            2: [1],
+def reference_response() -> OptimizationResponse:
+    """Create a feasible reference optimization response."""
+    return OptimizationResponse(
+        solver="exact",
+        num_clients=3,
+        num_facilities=2,
+        num_variables=8,
+        best_energy=16.0,
+        sample=reference_optimal_sample(),
+        is_feasible=True,
+        num_feasible=10,
+        feasibility_rate=10 / 256,
+        mean_energy=46.5,
+        decoded_solution=DecodedSolutionResponse(
+            open_facilities=[1],
+            closed_facilities=[0],
+            client_assignments={
+                0: [1],
+                1: [1],
+                2: [1],
+            },
+        ),
+    )
+
+
+def infeasible_response() -> OptimizationResponse:
+    """Create an infeasible optimization response."""
+    return OptimizationResponse(
+        solver="simulated_annealing",
+        num_clients=3,
+        num_facilities=2,
+        num_variables=8,
+        best_energy=30.0,
+        sample={
+            variable: 0
+            for variable in reference_optimal_sample()
         },
-    ),
-)
-
-
-INFEASIBLE_RESPONSE = OptimizationResponse(
-    solver="simulated_annealing",
-    num_clients=3,
-    num_facilities=2,
-    num_variables=8,
-    best_energy=30.0,
-    sample={
-        variable: 0
-        for variable in REFERENCE_RESPONSE.sample
-    },
-    is_feasible=False,
-    num_feasible=0,
-    feasibility_rate=0.0,
-    mean_energy=30.0,
-    decoded_solution=DecodedSolutionResponse(
-        open_facilities=[],
-        closed_facilities=[0, 1],
-        client_assignments={
-            0: [],
-            1: [],
-            2: [],
-        },
-    ),
-)
-
+        is_feasible=False,
+        num_feasible=0,
+        feasibility_rate=0.0,
+        mean_energy=30.0,
+        decoded_solution=DecodedSolutionResponse(
+            open_facilities=[],
+            closed_facilities=[0, 1],
+            client_assignments={
+                0: [],
+                1: [],
+                2: [],
+            },
+        ),
+    )
 
 class TestFrontendApp(unittest.TestCase):
     """Test Streamlit application behavior."""
@@ -317,7 +316,7 @@ class TestFrontendApp(unittest.TestCase):
         """Verify successful optimization and history storage."""
         with patch(
             MOCK_SOLVER,
-            return_value=REFERENCE_RESPONSE,
+            return_value=reference_response(),
         ) as mock_solve:
             self._submit_reference_problem()
 
@@ -328,15 +327,12 @@ class TestFrontendApp(unittest.TestCase):
             self.assertEqual(request.solver, "exact")
             self.assertEqual(
                 request.opening_costs,
-                [8.0, 6.0],
+                reference_opening_costs(),
             )
+
             self.assertEqual(
                 request.assignment_costs,
-                [
-                    [2.0, 5.0],
-                    [3.0, 2.0],
-                    [4.0, 3.0],
-                ],
+                reference_assignment_costs(),
             )
 
         history = self.app.session_state["history"]
@@ -361,7 +357,7 @@ class TestFrontendApp(unittest.TestCase):
         """Verify that a feasible result is displayed correctly."""
         with patch(
             MOCK_SOLVER,
-            return_value=REFERENCE_RESPONSE,
+            return_value=reference_response(),
         ):
             self._submit_reference_problem()
 
@@ -401,7 +397,7 @@ class TestFrontendApp(unittest.TestCase):
 
         with patch(
             MOCK_SOLVER,
-            return_value=INFEASIBLE_RESPONSE,
+            return_value=infeasible_response(),
         ) as mock_solve:
             self._click_button("Run optimization")
 
@@ -434,7 +430,7 @@ class TestFrontendApp(unittest.TestCase):
         """Reuse an existing result without another API call."""
         with patch(
             MOCK_SOLVER,
-            return_value=REFERENCE_RESPONSE,
+            return_value=reference_response(),
         ) as mock_solve:
             self._submit_reference_problem()
             self._click_button("Run optimization")
@@ -465,7 +461,7 @@ class TestFrontendApp(unittest.TestCase):
         """Execute a new optimization with identical parameters."""
         with patch(
             MOCK_SOLVER,
-            return_value=REFERENCE_RESPONSE,
+            return_value=reference_response(),
         ) as mock_solve:
             self._submit_reference_problem()
             self._click_button("Run optimization")
@@ -493,7 +489,7 @@ class TestFrontendApp(unittest.TestCase):
         """Cancel a repeated request without calling the API."""
         with patch(
             MOCK_SOLVER,
-            return_value=REFERENCE_RESPONSE,
+            return_value=reference_response(),
         ) as mock_solve:
             self._submit_reference_problem()
             self._click_button("Run optimization")
@@ -519,7 +515,7 @@ class TestFrontendApp(unittest.TestCase):
         """Display an earlier result without executing the solver."""
         with patch(
             MOCK_SOLVER,
-            return_value=REFERENCE_RESPONSE,
+            return_value=reference_response(),
         ) as mock_solve:
             self._submit_reference_problem()
             self._click_button("Run optimization")
@@ -607,7 +603,7 @@ class TestFrontendApp(unittest.TestCase):
         with patch(
             MOCK_SOLVER,
             side_effect=[
-                REFERENCE_RESPONSE,
+                reference_response(),
                 requests.exceptions.Timeout(),
             ],
         ) as mock_solve:

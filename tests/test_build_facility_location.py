@@ -3,6 +3,12 @@
 import unittest
 import dimod
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+    reference_optimal_sample,
+)
+
 from src.core.build_facility_location import (
     build_assignment_penalty,
     build_cost,
@@ -20,12 +26,8 @@ class TestBuildFacilityLocation(unittest.TestCase):
         self.num_clients = 3
         self.num_facilities = 2
 
-        self.opening_costs = [8, 6]
-        self.assignment_costs = [
-            [2, 5],
-            [3, 2],
-            [4, 3],
-        ]
+        self.opening_costs = reference_opening_costs()
+        self.assignment_costs = reference_assignment_costs()
 
         self.assignments, self.facilities = build_variables(
             num_clients=self.num_clients,
@@ -55,16 +57,7 @@ class TestBuildFacilityLocation(unittest.TestCase):
             assignment_costs=self.assignment_costs,
         )
 
-        sample = {
-            "assignment_0_0": 0,
-            "assignment_0_1": 1,
-            "assignment_1_0": 0,
-            "assignment_1_1": 1,
-            "assignment_2_0": 0,
-            "assignment_2_1": 1,
-            "facility_0": 0,
-            "facility_1": 1,
-        }
+        sample = reference_optimal_sample()
 
         energy = self.evaluate_expression(cost, sample)
 
@@ -156,12 +149,8 @@ class TestBuildFacilityLocation(unittest.TestCase):
     def test_build_facility_location_bqm_has_expected_size(self) -> None:
         """Check the number of variables in the complete BQM."""
         bqm = build_facility_location_bqm(
-            opening_costs=[8.0, 6.0],
-            assignment_costs=[
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            opening_costs=self.opening_costs,
+            assignment_costs=self.assignment_costs,
             assignment_penalty_strength=10.0,
             open_penalty_strength=10.0,
         )
@@ -177,12 +166,8 @@ class TestBuildFacilityLocation(unittest.TestCase):
     ) -> None:
         """Check the exact optimum of the reference BQM."""
         bqm = build_facility_location_bqm(
-            opening_costs=[8.0, 6.0],
-            assignment_costs=[
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            opening_costs=self.opening_costs,
+            assignment_costs=self.assignment_costs,
             assignment_penalty_strength=10.0,
             open_penalty_strength=10.0,
         )

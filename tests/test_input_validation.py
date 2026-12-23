@@ -7,6 +7,11 @@ from src.application.input_validation import (
 )
 from typing import cast
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
+
 from contracts.types import SolverType
 from src.application.exceptions import OptimizationValidationError
 
@@ -15,14 +20,8 @@ class TestInputValidation(unittest.TestCase):
 
     def setUp(self) -> None:
         """Define valid default inputs."""
-
-        self.opening_costs = [8.0, 6.0]
-
-        self.assignment_costs = [
-            [2.0, 5.0],
-            [3.0, 2.0],
-            [4.0, 3.0],
-        ]
+        self.opening_costs = reference_opening_costs()
+        self.assignment_costs = reference_assignment_costs()
 
     def test_valid_inputs(self) -> None:
         """Accept a valid optimization problem."""
@@ -228,12 +227,8 @@ class TestInputValidation(unittest.TestCase):
             "Unsupported solver: unsupported_solver",
         ):
             validate_optimization_inputs(
-                opening_costs=[8.0, 6.0],
-                assignment_costs=[
-                    [2.0, 5.0],
-                    [3.0, 2.0],
-                    [4.0, 3.0],
-                ],
+                opening_costs=self.opening_costs,
+                assignment_costs=self.assignment_costs,
                 assignment_penalty_strength=10.0,
                 open_penalty_strength=10.0,
                 solver=unsupported_solver,

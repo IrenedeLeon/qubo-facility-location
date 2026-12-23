@@ -5,21 +5,22 @@ from unittest.mock import patch
 
 import requests
 
+from tests.fixtures import reference_optimal_sample
 from contracts.schemas import OptimizationRequest
 from frontend.api_client import API_BASE_URL, solve_optimization
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
 
 class TestFrontendAPIClient(unittest.TestCase):
     """Test HTTP communication with the backend."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.request = OptimizationRequest(
-            opening_costs=[8.0, 6.0],
-            assignment_costs=[
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            opening_costs=reference_opening_costs(),
+            assignment_costs=reference_assignment_costs(),
         )
 
     @patch("frontend.api_client.requests.post")
@@ -32,16 +33,7 @@ class TestFrontendAPIClient(unittest.TestCase):
             "num_facilities": 2,
             "num_variables": 8,
             "best_energy": 16.0,
-            "sample": {
-                "facility_0": 0,
-                "facility_1": 1,
-                "assignment_0_0": 0,
-                "assignment_0_1": 1,
-                "assignment_1_0": 0,
-                "assignment_1_1": 1,
-                "assignment_2_0": 0,
-                "assignment_2_1": 1,
-            },
+            "sample": reference_optimal_sample(),
             "is_feasible": True,
             "num_feasible": 100,
             "feasibility_rate": 1.0,

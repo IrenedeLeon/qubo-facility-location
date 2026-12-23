@@ -10,19 +10,18 @@ from contracts.schemas import (
 )
 from frontend.history import find_matching_runs
 from frontend.models import OptimizationRun
-
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
 
 class TestFrontendHistory(unittest.TestCase):
     """Test optimization history queries."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.request = OptimizationRequest(
-            opening_costs=[8.0, 6.0],
-            assignment_costs=[
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            opening_costs=reference_opening_costs(),
+            assignment_costs=reference_assignment_costs(),
         )
 
     def make_run(

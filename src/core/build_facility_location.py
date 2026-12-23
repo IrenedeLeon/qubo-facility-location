@@ -130,57 +130,60 @@ def build_cost(
 
     return opening_cost + assignment_cost
 
+def build_facility_location_model(
+    opening_costs: list[float],
+    assignment_costs: list[list[float]],
+    assignment_penalty_strength: float,
+    open_penalty_strength: float,
+):
+    """Build and compile the facility location QUBO Hamiltonian."""
+    num_clients = len(assignment_costs)
+    num_facilities = len(opening_costs)
+
+    assignments, facilities = build_variables(
+        num_clients=num_clients,
+        num_facilities=num_facilities,
+    )
+
+    cost = build_cost(
+        assignments=assignments,
+        facilities=facilities,
+        opening_costs=opening_costs,
+        assignment_costs=assignment_costs,
+    )
+
+    assignment_penalty = build_assignment_penalty(
+        assignments=assignments,
+        penalty_strength=assignment_penalty_strength,
+    )
+
+    open_facility_penalty = build_open_facility_penalty(
+        assignments=assignments,
+        facilities=facilities,
+        penalty_strength=open_penalty_strength,
+    )
+
+    hamiltonian = (
+        cost
+        + assignment_penalty
+        + open_facility_penalty
+    )
+
+    return hamiltonian.compile()
+
+
 def build_facility_location_bqm(
         opening_costs: list[float],
         assignment_costs: list[list[float]],
         assignment_penalty_strength: float,
         open_penalty_strength: float,
-    ):
-        """Build the binary quadratic model for a facility location instance.
-
-        Args:
-            opening_costs: Cost of opening each candidate facility.
-            assignment_costs: Cost of assigning each client to each facility.
-            assignment_penalty_strength: Penalty strength enforcing exactly one
-                facility assignment per client.
-            open_penalty_strength: Penalty strength preventing assignments to
-                closed facilities.
-
-        Returns:
-            Binary quadratic model representing the facility location problem.
-        """
-        num_clients = len(assignment_costs)
-        num_facilities = len(opening_costs)
-
-        assignments, facilities = build_variables(
-            num_clients=num_clients,
-            num_facilities=num_facilities,
-        )
-
-        cost = build_cost(
-            assignments=assignments,
-            facilities=facilities,
+    ) -> dimod.BinaryQuadraticModel:
+        """Build the binary quadratic model for a facility location instance."""
+        model = build_facility_location_model(
             opening_costs=opening_costs,
             assignment_costs=assignment_costs,
+            assignment_penalty_strength=assignment_penalty_strength,
+            open_penalty_strength=open_penalty_strength,
         )
-
-        assignment_penalty = build_assignment_penalty(
-            assignments=assignments,
-            penalty_strength=assignment_penalty_strength,
-        )
-
-        open_facility_penalty = build_open_facility_penalty(
-            assignments=assignments,
-            facilities=facilities,
-            penalty_strength=open_penalty_strength,
-        )
-
-        hamiltonian = (
-            cost
-            + assignment_penalty
-            + open_facility_penalty
-        )
-
-        model = hamiltonian.compile()
 
         return model.to_bqm()

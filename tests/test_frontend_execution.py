@@ -5,6 +5,10 @@ from unittest.mock import Mock, patch
 
 import requests
 
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
 from contracts.schemas import (
     OptimizationRequest,
     OptimizationResponse,
@@ -15,14 +19,10 @@ from frontend.execution import execute_optimization
 class TestFrontendExecution(unittest.TestCase):
     """Test optimization execution."""
 
-    def setUp(self):
+    def setUp(self) -> None:
         self.request = OptimizationRequest(
-            opening_costs=[8.0, 6.0],
-            assignment_costs=[
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            opening_costs=reference_opening_costs(),
+            assignment_costs=reference_assignment_costs(),
         )
 
     @patch("frontend.execution.solve_optimization")

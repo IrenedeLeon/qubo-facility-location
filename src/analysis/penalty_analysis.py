@@ -1,11 +1,6 @@
 """Penalty analysis utilities for the facility location QUBO."""
 
-from src.core.build_facility_location import (
-    build_assignment_penalty,
-    build_cost,
-    build_open_facility_penalty,
-    build_variables,
-)
+from src.core.build_facility_location import build_facility_location_bqm
 from src.core.constraint_validation import is_feasible
 from src.core.solvers import solve_exact
 
@@ -43,37 +38,12 @@ def analyze_penalty_configuration(
     num_clients = len(assignment_costs)
     num_facilities = len(opening_costs)
 
-    assignments, facilities = build_variables(
-        num_clients=num_clients,
-        num_facilities=num_facilities,
-    )
-
-    cost = build_cost(
-        assignments=assignments,
-        facilities=facilities,
+    bqm = build_facility_location_bqm(
         opening_costs=opening_costs,
         assignment_costs=assignment_costs,
+        assignment_penalty_strength=assignment_penalty_strength,
+        open_penalty_strength=open_penalty_strength,
     )
-
-    assignment_penalty = build_assignment_penalty(
-        assignments=assignments,
-        penalty_strength=assignment_penalty_strength,
-    )
-
-    open_facility_penalty = build_open_facility_penalty(
-        assignments=assignments,
-        facilities=facilities,
-        penalty_strength=open_penalty_strength,
-    )
-
-    hamiltonian = (
-        cost
-        + assignment_penalty
-        + open_facility_penalty
-    )
-
-    model = hamiltonian.compile()
-    bqm = model.to_bqm()
 
     sampleset = solve_exact(bqm)
     ground_energy = sampleset.first.energy

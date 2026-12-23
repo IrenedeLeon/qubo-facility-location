@@ -6,7 +6,10 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from api.main import app
-
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
 from api.routers.optimization import optimization_slot
 
 class TestOptimizationAPI(unittest.TestCase):
@@ -18,12 +21,8 @@ class TestOptimizationAPI(unittest.TestCase):
         self.client = TestClient(app)
 
         self.payload = {
-            "opening_costs": [8.0, 6.0],
-            "assignment_costs": [
-                [2.0, 5.0],
-                [3.0, 2.0],
-                [4.0, 3.0],
-            ],
+            "opening_costs": reference_opening_costs(),
+            "assignment_costs": reference_assignment_costs(),
             "assignment_penalty_strength": 10.0,
             "open_penalty_strength": 10.0,
             "solver": "exact",
@@ -93,12 +92,8 @@ class TestOptimizationAPI(unittest.TestCase):
         response = self.client.post(
             self.endpoint,
             json={
-                "opening_costs": [8.0, 6.0],
-                "assignment_costs": [
-                    [2.0, 5.0],
-                    [3.0, 2.0],
-                    [4.0, 3.0],
-                ],
+                "opening_costs": reference_opening_costs(),
+                "assignment_costs": reference_assignment_costs(),
             },
         )
 
