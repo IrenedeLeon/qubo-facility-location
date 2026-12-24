@@ -1,8 +1,8 @@
 """Optimization endpoints for the facility location API."""
 
-from fastapi import APIRouter, HTTPException
-
 from threading import BoundedSemaphore
+
+from fastapi import APIRouter, HTTPException
 
 from contracts.schemas import OptimizationRequest, OptimizationResponse
 from src.application.exceptions import OptimizationValidationError

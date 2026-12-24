@@ -1,19 +1,17 @@
 """Tests for optimization input validation."""
 
 import unittest
-
-from src.application.input_validation import (
-    validate_optimization_inputs,
-)
 from typing import cast
-
-from tests.fixtures import (
-    reference_opening_costs,
-    reference_assignment_costs,
-)
 
 from contracts.types import SolverType
 from src.application.exceptions import OptimizationValidationError
+from src.application.input_validation import (
+    validate_optimization_inputs,
+)
+from tests.fixtures import (
+    reference_assignment_costs,
+    reference_opening_costs,
+)
 
 class TestInputValidation(unittest.TestCase):
     """Tests for facility location input validation."""

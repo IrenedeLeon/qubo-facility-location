@@ -19,6 +19,7 @@ class TestFrontendHistory(unittest.TestCase):
     """Test optimization history queries."""
 
     def setUp(self) -> None:
+        """Initialize reference data for optimization history tests."""
         self.request = OptimizationRequest(
             opening_costs=reference_opening_costs(),
             assignment_costs=reference_assignment_costs(),
@@ -40,12 +41,14 @@ class TestFrontendHistory(unittest.TestCase):
         }
 
     def test_empty_history(self):
+        """Verify that an empty history returns no matching runs."""
         self.assertEqual(
             find_matching_runs(self.request, []),
             [],
         )
 
     def test_single_matching_run(self):
+        """Find a single run matching the optimization request."""
         run = self.make_run(1, self.request)
 
         self.assertEqual(
@@ -54,6 +57,7 @@ class TestFrontendHistory(unittest.TestCase):
         )
 
     def test_multiple_matching_runs(self):
+        """Find all runs matching the optimization request."""
         run1 = self.make_run(1, self.request)
         run2 = self.make_run(2, self.request)
 
@@ -63,6 +67,7 @@ class TestFrontendHistory(unittest.TestCase):
         )
 
     def test_different_parameters(self):
+        """Exclude runs with different optimization parameters."""
         different_request = self.request.model_copy(
             update={"num_reads": 200}
         )

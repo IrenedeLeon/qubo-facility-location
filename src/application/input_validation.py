@@ -87,4 +87,3 @@ def validate_optimization_inputs(
             raise OptimizationValidationError(
                 "Penalty strengths must be finite and positive."
             )
-        

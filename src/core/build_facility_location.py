@@ -173,17 +173,17 @@ def build_facility_location_model(
 
 
 def build_facility_location_bqm(
-        opening_costs: list[float],
-        assignment_costs: list[list[float]],
-        assignment_penalty_strength: float,
-        open_penalty_strength: float,
-    ) -> dimod.BinaryQuadraticModel:
-        """Build the binary quadratic model for a facility location instance."""
-        model = build_facility_location_model(
-            opening_costs=opening_costs,
-            assignment_costs=assignment_costs,
-            assignment_penalty_strength=assignment_penalty_strength,
-            open_penalty_strength=open_penalty_strength,
-        )
+    opening_costs: list[float],
+    assignment_costs: list[list[float]],
+    assignment_penalty_strength: float,
+    open_penalty_strength: float,
+) -> dimod.BinaryQuadraticModel:
+    """Build the binary quadratic model for a facility location instance."""
+    model = build_facility_location_model(
+        opening_costs=opening_costs,
+        assignment_costs=assignment_costs,
+        assignment_penalty_strength=assignment_penalty_strength,
+        open_penalty_strength=open_penalty_strength,
+    )
 
-        return model.to_bqm()
+    return model.to_bqm()

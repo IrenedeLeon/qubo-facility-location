@@ -20,6 +20,7 @@ class TestFrontendExecution(unittest.TestCase):
     """Test optimization execution."""
 
     def setUp(self) -> None:
+        """Initialize the reference data for execution tests."""
         self.request = OptimizationRequest(
             opening_costs=reference_opening_costs(),
             assignment_costs=reference_assignment_costs(),
@@ -27,6 +28,7 @@ class TestFrontendExecution(unittest.TestCase):
 
     @patch("frontend.execution.solve_optimization")
     def test_successful_execution(self, mock_solve):
+        """Verify successful execution of an optimization request."""
         response = Mock(spec=OptimizationResponse)
         mock_solve.return_value = response
 
@@ -45,6 +47,7 @@ class TestFrontendExecution(unittest.TestCase):
 
     @patch("frontend.execution.solve_optimization")
     def test_execution_failure(self, mock_solve):
+        """Verify error propagation when optimization fails."""
         mock_solve.side_effect = requests.exceptions.Timeout(
             "Request timed out"
         )

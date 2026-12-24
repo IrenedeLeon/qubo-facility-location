@@ -5,6 +5,7 @@ import os
 import subprocess
 import sys
 
+
 # =============================
 # Configuration
 # =============================
@@ -12,6 +13,16 @@ ENV_NAME = "qubo-facility-location"
 PYLINT_MIN_SCORE = 6.5
 COVERAGE_MIN = 90
 STEPS = 4
+
+SOURCE_PATHS = (
+    "src/",
+    "api/",
+    "contracts/",
+    "frontend/",
+    "executables/",
+    "tests/",
+    "scripts/",
+)
 
 
 # =============================
@@ -21,8 +32,8 @@ def find_conda() -> str:
     """Locate a working Conda executable.
 
     Preference order:
-      1. CONDA_EXE environment variable.
-      2. 'conda' available on PATH.
+        1. CONDA_EXE environment variable.
+        2. 'conda' available on PATH.
 
     Returns:
         Path or command corresponding to a working Conda executable.
@@ -33,6 +44,7 @@ def find_conda() -> str:
     candidates = []
 
     conda_exe = os.environ.get("CONDA_EXE")
+
     if conda_exe:
         candidates.append(conda_exe)
 
@@ -55,7 +67,7 @@ def find_conda() -> str:
             )
             return candidate
 
-        except (FileNotFoundError, subprocess.CalledProcessError):
+        except (OSError, subprocess.CalledProcessError):
             continue
 
     raise RuntimeError(
@@ -64,98 +76,21 @@ def find_conda() -> str:
     )
 
 
-# =============================
-# UI
-# =============================
-SEP = "-" * 60
-BIGSEP = "=" * 60
-
-
-def supports_ansi() -> bool:
-    """Return whether the current output stream supports ANSI formatting."""
-    return sys.stdout.isatty()
-
-
-class C:
-    """ANSI color codes used by the command-line interface."""
-
-    if supports_ansi():
-        GREEN = "\033[92m"
-        RED = "\033[91m"
-        YELLOW = "\033[93m"
-        BLUE = "\033[94m"
-        RESET = "\033[0m"
-    else:
-        GREEN = RED = YELLOW = BLUE = RESET = ""
-
-
-def info(msg: str) -> None:
-    """Print an informational message."""
-    print(f"{C.BLUE}{msg}{C.RESET}")
-
-
-def ok(msg: str) -> None:
-    """Print a successful check message."""
-    print(f"{C.GREEN}OK:{C.RESET} {msg}")
-
-
-def warn(msg: str) -> None:
-    """Print a warning message."""
-    print(f"{C.YELLOW}WARNING:{C.RESET} {msg}")
-
-
-def err(msg: str) -> None:
-    """Print an error message."""
-    print(f"{C.RED}ERROR:{C.RESET} {msg}")
-
-
-# =============================
-# Helpers
-# =============================
-def run(cmd: list[str]) -> int:
-    """Execute a command and return its exit code."""
-    info(f"$ {' '.join(cmd)}")
-    return subprocess.call(cmd)
-
-
-def conda_run(conda_exe: str, args: list[str]) -> int:
-    """Execute a command inside the configured Conda environment.
-
-    Args:
-        conda_exe: Path or command for the Conda executable.
-        args: Command and arguments to execute inside the environment.
-
-    Returns:
-        Exit code returned by the command.
-    """
-    return run(
-        [
-            conda_exe,
-            "run",
-            "-n",
-            ENV_NAME,
-            *args,
-        ]
-    )
-
-
 def env_exists(conda_exe: str) -> bool:
-    """Check whether the configured Conda environment exists.
-
-    Args:
-        conda_exe: Path or command for the Conda executable.
-
-    Returns:
-        True if the configured environment exists, otherwise False.
-    """
-    process = subprocess.run(
-        [conda_exe, "env", "list"],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    """Check whether the configured Conda environment exists."""
+    try:
+        process = subprocess.run(
+            [conda_exe, "env", "list"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+    except OSError as error:
+        err(f"Could not inspect Conda environments: {error}")
+        return False
 
     if process.returncode != 0:
+        err("Could not retrieve Conda environments.")
         return False
 
     for line in process.stdout.splitlines():
@@ -173,8 +108,47 @@ def env_exists(conda_exe: str) -> bool:
 
 
 # =============================
-# Pipeline
+# Command-line interface
 # =============================
+SEP = "-" * 60
+BIGSEP = "=" * 60
+
+
+def supports_ansi() -> bool:
+    """Return whether ANSI formatting is supported."""
+    return sys.stdout.isatty()
+
+
+if supports_ansi():
+    GREEN = "\033[92m"
+    RED = "\033[91m"
+    YELLOW = "\033[93m"
+    BLUE = "\033[94m"
+    RESET = "\033[0m"
+else:
+    GREEN = RED = YELLOW = BLUE = RESET = ""
+
+
+def info(msg: str) -> None:
+    """Print an informational message."""
+    print(f"{BLUE}{msg}{RESET}")
+
+
+def ok(msg: str) -> None:
+    """Print a successful check message."""
+    print(f"{GREEN}OK:{RESET} {msg}")
+
+
+def warn(msg: str) -> None:
+    """Print a warning message."""
+    print(f"{YELLOW}WARNING:{RESET} {msg}")
+
+
+def err(msg: str) -> None:
+    """Print an error message."""
+    print(f"{RED}ERROR:{RESET} {msg}")
+
+
 def step(title: str, idx: int) -> None:
     """Print the header for a pipeline step."""
     print()
@@ -183,6 +157,143 @@ def step(title: str, idx: int) -> None:
     info(SEP)
 
 
+# =============================
+# Command execution
+# =============================
+def run(cmd: list[str]) -> int:
+    """Execute a command and return its exit code."""
+    info(f"$ {' '.join(cmd)}")
+
+    try:
+        process = subprocess.run(
+            cmd,
+            check=False,
+        )
+    except OSError as error:
+        err(f"Could not execute command: {error}")
+        return 1
+
+    return process.returncode
+
+
+def conda_run(
+    conda_exe: str,
+    args: list[str],
+) -> int:
+    """Execute a command inside the configured Conda environment."""
+    return run(
+        [
+            conda_exe,
+            "run",
+            "-n",
+            ENV_NAME,
+            *args,
+        ]
+    )
+
+
+# =============================
+# Quality checks
+# =============================
+def run_check(
+    conda_exe: str,
+    title: str,
+    idx: int,
+    args: list[str],
+) -> bool:
+    """Execute a quality check and report its outcome."""
+    step(title, idx)
+
+    return_code = conda_run(conda_exe, args)
+
+    if return_code != 0:
+        err(f"Check failed (exit code: {return_code})")
+        return False
+
+    ok("Check passed")
+    return True
+
+
+def run_quality_checks(conda_exe: str) -> bool:
+    """Run static analysis, tests, and coverage checks."""
+
+    # [1/4] Pylint
+    pylint_passed = run_check(
+        conda_exe=conda_exe,
+        title=f"Running pylint (min={PYLINT_MIN_SCORE})...",
+        idx=1,
+        args=[
+            "pylint",
+            *SOURCE_PATHS,
+            f"--fail-under={PYLINT_MIN_SCORE}",
+        ],
+    )
+
+    # [2/4] Mypy
+    mypy_passed = run_check(
+        conda_exe=conda_exe,
+        title="Running mypy...",
+        idx=2,
+        args=[
+            "mypy",
+            *SOURCE_PATHS,
+            "--install-types",
+            "--non-interactive",
+            "--ignore-missing-imports",
+        ],
+    )
+
+    # [3/4] Tests
+    tests_passed = run_check(
+        conda_exe=conda_exe,
+        title="Running tests...",
+        idx=3,
+        args=[
+            "coverage",
+            "run",
+            "--branch",
+            "--source=src,api,contracts,frontend",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tests",
+        ],
+    )
+
+    # [4/4] Coverage
+    coverage_passed = False
+
+    if tests_passed:
+        coverage_passed = run_check(
+            conda_exe=conda_exe,
+            title=f"Coverage report (min={COVERAGE_MIN}%)...",
+            idx=4,
+            args=[
+                "coverage",
+                "report",
+                "-m",
+                "--precision=2",
+                f"--fail-under={COVERAGE_MIN}",
+            ],
+        )
+    else:
+        step("Coverage report", 4)
+        warn("Coverage check skipped because tests failed.")
+
+    return all(
+        (
+            pylint_passed,
+            mypy_passed,
+            tests_passed,
+            coverage_passed,
+        )
+    )
+
+
+# =============================
+# Pipeline entry point
+# =============================
 def main() -> int:
     """Run the repository quality checks."""
     info(BIGSEP)
@@ -210,8 +321,8 @@ def main() -> int:
     info(SEP)
 
     if not env_exists(conda_exe):
-        err(f'Conda environment "{ENV_NAME}" does not exist.')
-        warn("Run these commands:")
+        err(f'Could not verify Conda environment "{ENV_NAME}".')
+        warn("If the environment is missing, run:")
         print()
         print("  conda env create -f environment.yml")
         print(f"  conda activate {ENV_NAME}")
@@ -220,121 +331,19 @@ def main() -> int:
 
     ok(f"Environment {ENV_NAME} found")
 
-    fail = 0
-
-    # [1/4] pylint
-    step(f"Running pylint (min={PYLINT_MIN_SCORE})...", 1)
-
-    rc = conda_run(
-        conda_exe,
-        [
-            "pylint",
-            "src/",
-            "api",
-            "contracts/",
-            "frontend/",
-            "executables/",
-            "tests/",
-            "scripts/",
-            f"--fail-under={PYLINT_MIN_SCORE}",
-        ],
-    )
-
-    if rc != 0:
-        err(
-            f"pylint failed. "
-            f"Threshold {PYLINT_MIN_SCORE} not reached"
-        )
-        fail = 1
-    else:
-        ok("pylint passed")
-
-    # [2/4] mypy
-    step("Running mypy...", 2)
-
-    rc = conda_run(
-        conda_exe,
-        [
-            "mypy",
-            "src/",
-            "api",
-            "contracts/",
-            "frontend/",
-            "tests/",
-            "executables/",
-            "scripts/",
-            "--install-types",
-            "--non-interactive",
-            "--ignore-missing-imports",
-        ],
-    )
-
-    if rc != 0:
-        err("mypy failed")
-        fail = 1
-    else:
-        ok("mypy passed")
-
-    # [3/4] tests
-    step("Running tests...", 3)
-
-    rc = conda_run(
-        conda_exe,
-        [
-            "coverage",
-            "run",
-            "--branch",
-            "--source=src,api,contracts,frontend",
-            "-m",
-            "unittest",
-            "discover",
-            "-s",
-            "tests",
-        ],
-    )
-
-    if rc != 0:
-        err("Tests failed")
-        fail = 1
-    else:
-        ok("Tests passed")
-
-    # [4/4] coverage
-    step(
-        f"Coverage report (min={COVERAGE_MIN}%)...",
-        4,
-    )
-
-    rc = conda_run(
-        conda_exe,
-        [
-            "coverage",
-            "report",
-            "-m",
-            "--precision=2",
-            f"--fail-under={COVERAGE_MIN}",
-        ],
-    )
-
-    if rc != 0:
-        warn(
-            f"Insufficient coverage. "
-            f"Minimum required {COVERAGE_MIN}%"
-        )
-        fail = 1
-    else:
-        ok("Coverage OK")
+    # Execute quality checks
+    checks_passed = run_quality_checks(conda_exe)
 
     # Final summary
     print()
     info(BIGSEP)
 
-    if fail == 0:
+    if checks_passed:
         ok(f"Checks finished. Project {ENV_NAME} ready")
         info(BIGSEP)
         return 0
 
-    warn("There were failures in the analysis or tests.")
+    warn("There were failures in the quality checks.")
     info(BIGSEP)
 
     return 1

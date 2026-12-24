@@ -6,11 +6,11 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 
 from api.main import app
-from tests.fixtures import (
-    reference_opening_costs,
-    reference_assignment_costs,
-)
 from api.routers.optimization import optimization_slot
+from tests.fixtures import (
+    reference_assignment_costs,
+    reference_opening_costs,
+)
 
 class TestOptimizationAPI(unittest.TestCase):
     """Test the optimization API endpoints."""
@@ -234,6 +234,7 @@ class TestOptimizationAPI(unittest.TestCase):
         )
 
     def test_decoded_solution(self):
+        """Verify the decoded solution returned by the API."""
         response = self.client.post(
             "/optimization/solve",
             json={

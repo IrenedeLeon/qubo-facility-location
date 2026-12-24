@@ -24,7 +24,7 @@ def solve_facility_location(
     num_reads: int = 100,
 ) -> OptimizationResult:
     """Solve a facility location optimization problem."""
-    
+
     validate_optimization_inputs(
         opening_costs=opening_costs,
         assignment_costs=assignment_costs,

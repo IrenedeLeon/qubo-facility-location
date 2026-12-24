@@ -1,22 +1,17 @@
 """Streamlit frontend for facility location optimization."""
 
-import streamlit as st
+from typing import cast
+
 import pandas as pd
-
 import requests
-
-from frontend.history import find_matching_runs
-from frontend.execution import execute_optimization
-
-from frontend.errors import get_http_error_message
-
+import streamlit as st
 from pydantic import ValidationError
 
 from contracts.schemas import OptimizationRequest
-
-from typing import cast
-
 from contracts.types import SolverType
+from frontend.errors import get_http_error_message
+from frontend.execution import execute_optimization
+from frontend.history import find_matching_runs
 
 DEFAULT_OPENING_COSTS = [8.0, 6.0]
 
@@ -418,4 +413,3 @@ if st.session_state.history:
         pd.DataFrame(history_data),
         hide_index=True,
     )
-

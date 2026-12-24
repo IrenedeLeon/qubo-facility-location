@@ -1,5 +1,9 @@
 """Automated tests for the Streamlit application."""
 
+# Streamlit AppTest exposes widget-specific methods that Pylint
+# cannot reliably infer from its element collections.
+# pylint: disable=no-member
+
 import unittest
 from pathlib import Path
 from unittest.mock import patch
@@ -12,10 +16,9 @@ from contracts.schemas import (
     DecodedSolutionResponse,
     OptimizationResponse,
 )
-
 from tests.fixtures import (
-    reference_opening_costs,
     reference_assignment_costs,
+    reference_opening_costs,
     reference_optimal_sample,
 )
 
