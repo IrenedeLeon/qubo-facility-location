@@ -5,8 +5,8 @@
 This project solves the Uncapacitated Facility Location Problem (UFLP) by writing it as a QUBO. It can be solved with D-Wave's exact solver or with simulated annealing. It also includes a FastAPI backend and a Streamlit interface.
 
 <p align="center">
-  <img src="docs/streamlit_input.png" alt="Streamlit form with the costs and penalties of the reference instance" width="49%" valign="top">
-  <img src="docs/streamlit_results.png" alt="Streamlit results: only facility 2 is open, with energy 16" width="49%" valign="top">
+  <img src="figures/streamlit/streamlit_input.png" alt="Streamlit form with the costs and penalties of the reference instance" width="49%" valign="top">
+  <img src="figures/streamlit/streamlit_results.png" alt="Streamlit results: only facility 2 is open, with energy 16" width="49%" valign="top">
 </p>
 
 This is a useful reference optimization problem to illustrate and study how to work with a QUBO. The project covers:
