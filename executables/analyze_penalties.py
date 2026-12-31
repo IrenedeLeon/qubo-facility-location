@@ -3,7 +3,7 @@
 from pathlib import Path
 
 from src.configuration import load_configuration
-from src.penalty_analysis import analyze_penalty_configuration
+from src.analysis.penalty_analysis import analyze_penalty_configuration
 
 
 CONFIG_PATH = Path("configs/problem_configuration.yml")

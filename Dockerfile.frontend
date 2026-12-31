@@ -1,0 +1,19 @@
+FROM python:3.11-slim
+
+WORKDIR /app
+
+COPY requirements.frontend.txt .
+
+RUN pip install --no-cache-dir -r requirements.frontend.txt
+
+COPY frontend/ ./frontend/
+COPY contracts/ ./contracts/
+
+RUN groupadd --gid 10001 appgroup && \
+    useradd --uid 10001 --gid appgroup --create-home app_user
+
+USER app_user
+
+EXPOSE 8501
+
+CMD ["python", "-m", "streamlit", "run", "frontend/app.py", "--server.address=0.0.0.0", "--server.port=8501"]

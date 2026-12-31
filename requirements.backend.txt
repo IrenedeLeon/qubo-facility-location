@@ -1,0 +1,6 @@
+fastapi==0.166.0
+uvicorn==0.56.0
+pydantic==2.14.4
+pyqubo==1.5.0
+dimod==0.12.24
+dwave-neal==0.6.0

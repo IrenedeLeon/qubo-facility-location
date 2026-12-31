@@ -4,7 +4,7 @@ from pathlib import Path
 
 import matplotlib.pyplot as plt
 import pandas as pd
-
+from src.analysis.plotting import load_results, save_figure
 
 RESULTS_PATH = Path("results/annealing_analysis.csv")
 FIGURES_DIR = Path("results/figures")
@@ -15,47 +15,6 @@ OPTIMAL_RATE_PATH = (
 MEAN_ENERGY_PATH = (
     FIGURES_DIR / "annealing_mean_energy"
 )
-
-FIGURE_DPI = 300
-
-
-def load_results() -> pd.DataFrame:
-    """Load simulated annealing analysis results.
-
-    Returns:
-        DataFrame containing simulated annealing results.
-
-    Raises:
-        FileNotFoundError: If the results CSV does not exist.
-    """
-    if not RESULTS_PATH.exists():
-        raise FileNotFoundError(
-            f"Results file not found: {RESULTS_PATH}"
-        )
-
-    return pd.read_csv(RESULTS_PATH)
-
-
-def save_figure(
-    figure: plt.Figure,
-    output_path: Path,
-) -> None:
-    """Save a figure in PNG and SVG formats.
-
-    Args:
-        figure: Matplotlib figure to save.
-        output_path: Output path without a file extension.
-    """
-    figure.savefig(
-        output_path.with_suffix(".png"),
-        dpi=FIGURE_DPI,
-        bbox_inches="tight",
-    )
-
-    figure.savefig(
-        output_path.with_suffix(".svg"),
-        bbox_inches="tight",
-    )
 
 
 def plot_optimal_rate(
@@ -191,7 +150,7 @@ def main() -> None:
     )
     print("=" * 45)
 
-    results = load_results()
+    results = load_results(results_path=RESULTS_PATH)
 
     FIGURES_DIR.mkdir(
         parents=True,

@@ -12,10 +12,17 @@ htmlcov/
 # IDE
 .vscode/
 
-# Environments
+# Environments and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
 .venv/
 venv/
+
+# Testing
+.pytest_cache/
 
 # OS
 .DS_Store

@@ -18,3 +18,9 @@ dependencies:
       - dimod
       - dwave-neal
       - dynex
+      - fastapi
+      - uvicorn[standard]
+      - pydantic
+      - httpx
+      - streamlit
+      - requests

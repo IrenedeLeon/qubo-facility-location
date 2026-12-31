@@ -5,7 +5,7 @@ from unittest.mock import patch
 
 import dimod
 
-from src.annealing_analysis import (
+from src.analysis.annealing_analysis import (
     analyze_simulated_annealing_run,
     analyze_simulated_annealing_runs,
 )
@@ -81,7 +81,7 @@ class TestAnnealingAnalysis(unittest.TestCase):
         )
 
     @patch(
-        "src.annealing_analysis.analyze_simulated_annealing_run"
+        "src.analysis.annealing_analysis.analyze_simulated_annealing_run"
     )
     def test_repeated_runs_compute_summary_statistics(
         self,

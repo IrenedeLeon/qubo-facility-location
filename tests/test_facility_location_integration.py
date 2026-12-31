@@ -2,14 +2,19 @@
 
 import unittest
 
-from src.build_facility_location import (
+from tests.fixtures import (
+    reference_opening_costs,
+    reference_assignment_costs,
+)
+
+from src.core.build_facility_location import (
     build_assignment_penalty,
     build_cost,
     build_open_facility_penalty,
     build_variables,
 )
-from src.constraint_validation import is_feasible
-from src.solvers import solve_exact
+from src.core.constraint_validation import is_feasible
+from src.core.solvers import solve_exact
 
 
 class TestFacilityLocationIntegration(unittest.TestCase):
@@ -17,12 +22,8 @@ class TestFacilityLocationIntegration(unittest.TestCase):
 
     def test_exact_solver_finds_known_feasible_optimum(self) -> None:
         """The reference problem should have optimal energy 16."""
-        opening_costs = [8, 6]
-        assignment_costs = [
-            [2, 5],
-            [3, 2],
-            [4, 3],
-        ]
+        opening_costs = reference_opening_costs()
+        assignment_costs = reference_assignment_costs()
 
         num_clients = 3
         num_facilities = 2
