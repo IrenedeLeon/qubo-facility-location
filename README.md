@@ -1,6 +1,13 @@
 # QUBO Facility Location
 
+[![CI](https://github.com/IrenedeLeon/qubo-facility-location/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IrenedeLeon/qubo-facility-location/actions/workflows/ci.yml)
+
 This project solves the Uncapacitated Facility Location Problem (UFLP) by writing it as a QUBO. It can be solved with D-Wave's exact solver or with simulated annealing. It also includes a FastAPI backend and a Streamlit interface.
+
+<p align="center">
+  <img src="docs/streamlit_input.png" alt="Streamlit form with the costs and penalties of the reference instance" width="49%" valign="top">
+  <img src="docs/streamlit_results.png" alt="Streamlit results: only facility 2 is open, with energy 16" width="49%" valign="top">
+</p>
 
 This is a useful reference optimization problem to illustrate and study how to work with a QUBO. The project covers:
 
@@ -168,6 +175,7 @@ The code is organised in layers:
 - `src/application`: input validation and decoding of the solutions.
 - `src/analysis`: metrics, experiments and plots.
 - `api` and `frontend`: the FastAPI backend and the Streamlit interface.
+- `contracts`: the request and response schemas and the shared types, used by the API, the frontend and the application layer.
 
 With Docker Compose, the backend and the frontend run as two services, and only the frontend is accessible from the host, at `127.0.0.1:8501`.
 
