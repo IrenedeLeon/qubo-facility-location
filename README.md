@@ -1,6 +1,6 @@
 # QUBO Facility Location
 
-[![CI](https://github.com/IrenedeLeon/qubo-facility-location/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/IrenedeLeon/qubo-facility-location/actions/workflows/ci.yml)
+[![CI](https://github.com/IrenedeLeon/qubo-facility-location/actions/workflows/ci.yml/badge.svg)](https://github.com/IrenedeLeon/qubo-facility-location/actions/workflows/ci.yml)
 
 This project solves the Uncapacitated Facility Location Problem (UFLP) by writing it as a QUBO. It can be solved with D-Wave's exact solver or with simulated annealing. It also includes a FastAPI backend and a Streamlit interface.
 
