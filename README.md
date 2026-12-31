@@ -2,7 +2,7 @@
 
 This project solves the Uncapacitated Facility Location Problem (UFLP) by writing it as a QUBO. It can be solved with D-Wave's exact solver or with simulated annealing. It also includes a FastAPI backend and a Streamlit interface.
 
-This is a useful toy problem to illustrate and study how to work with a QUBO. The project covers:
+This is a useful reference optimization problem to illustrate and study how to work with a QUBO. The project covers:
 
 - checking that the QUBO gives the right solution, by comparing it with the exact optimum;
 - finding how large the penalties must be for the constraints to hold;
