@@ -1,538 +1,237 @@
 # QUBO Facility Location
 
-A small but fully validated implementation of the **Uncapacitated Facility Location Problem (UFLP)** as a Binary Quadratic Model (BQM).
+This project solves the Uncapacitated Facility Location Problem (UFLP) by writing it as a QUBO. It can be solved with D-Wave's exact solver or with simulated annealing. It also includes a FastAPI backend and a Streamlit interface.
 
-The project demonstrates an end-to-end workflow for translating a constrained optimization problem into a QUBO-compatible formulation, validating the encoding independently, solving it with exact and annealing-based methods, and studying how solution quality evolves with problem size and sampling budget.
+This is a useful toy problem to illustrate and study how to work with a QUBO. The project covers:
 
-## Overview
+- checking that the QUBO gives the right solution, by comparing it with the exact optimum;
+- finding how large the penalties must be for the constraints to hold;
+- studying the effect of the number of reads in simulated annealing;
+- studying scalability, from 8 to 102 binary variables.
 
-Given a set of candidate facilities and clients, the objective is to decide:
+## Quick start
 
-- which facilities should be opened;
-- which facility should serve each client;
+Git, Docker and Docker Compose are required.
 
-while minimizing opening and assignment costs.
-
-The project follows the workflow:
-
-```text
-Problem definition
-       ↓
-Binary variables
-       ↓
-Cost function + constraint penalties
-       ↓
-QUBO / BQM
-       ↓
-Exact validation
-       ↓
-Simulated annealing
-       ↓
-Penalty analysis
-       ↓
-Sampling-budget analysis
-       ↓
-Scalability analysis
+```bash
+git clone https://github.com/IrenedeLeon/qubo-facility-location.git
+cd qubo-facility-location
+docker compose up --build -d
 ```
 
-The implementation uses **PyQUBO** to construct the symbolic Hamiltonian and **dimod** to represent the resulting Binary Quadratic Model.
+The application is then available at http://localhost:8501, and it is stopped with `docker compose down`.
 
----
+## Formulation
 
-## Mathematical formulation
+Given a set of candidate facilities and clients, the goal is to choose which facilities to open and which one serves each client, at minimum total cost.
 
-Let:
+The binary variables are $y_j$ (facility $j$ is open) and $x_{ij}$ (client $i$ is assigned to facility $j$). With opening costs $f_j$ and assignment costs $c_{ij}$, the cost is
 
-- $x_{ij} \in \{0,1\}$ indicate whether client $i$ is assigned to facility $j$;
-- $y_j \in \{0,1\}$ indicate whether facility $j$ is open;
-- $c_{ij}$ be the cost of assigning client $i$ to facility $j$;
-- $f_j$ be the cost of opening facility $j$.
+$$C(x,y) = \sum_j f_j y_j + \sum_{i,j} c_{ij} x_{ij}$$
 
-The economic objective is
-
-$$C(x,y) = \sum_j f_j y_j + \sum_i \sum_j c_{ij} x_{ij}$$
-
-### Assignment constraint
-
-Each client must be assigned to exactly one facility:
-
-$$\sum_j x_{ij} = 1 \quad \forall i$$
-
-This constraint is encoded using the quadratic penalty
+Two constraints are added as penalties. Each client is assigned to exactly one facility:
 
 $$P_{\mathrm{assignment}} = \lambda_a \sum_i \left(\sum_j x_{ij} - 1\right)^2$$
 
-where $\lambda_a$ controls the strength of the assignment penalty.
-
-### Open-facility constraint
-
-A client can only be assigned to an open facility:
-
-$$x_{ij} \leq y_j$$
-
-For binary variables, a convenient quadratic penalty is
+and only to an open one ($x_{ij} \leq y_j$):
 
 $$P_{\mathrm{open}} = \lambda_o \sum_{i,j} x_{ij}(1-y_j)$$
 
-where $\lambda_o$ controls the strength of the open-facility penalty.
+The Hamiltonian is $H = C + P_{\mathrm{assignment}} + P_{\mathrm{open}}$, so $H = C$ for feasible solutions. It is built with PyQUBO and converted to a `dimod` binary quadratic model.
 
-### Complete Hamiltonian
+### Reference instance
 
-The complete QUBO Hamiltonian is
+Three clients and two facilities, which gives 8 binary variables.
 
-$$H = C + P_{\mathrm{assignment}} + P_{\mathrm{open}}$$
-
-For feasible solutions, both penalty terms vanish and therefore $H=C$.
-
----
-
-## Reference instance
-
-The base validation problem contains three clients and two candidate facilities.
-
-### Opening costs
-
-| Facility | Cost |
-|---|---:|
-| A | 8 |
-| B | 6 |
-
-### Assignment costs
-
-| Client | A | B |
+| | Facility A | Facility B |
 |---|---:|---:|
-| 1 | 2 | 5 |
-| 2 | 3 | 2 |
-| 3 | 4 | 3 |
+| Opening cost | 8 | 6 |
+| Client 1 | 2 | 5 |
+| Client 2 | 3 | 2 |
+| Client 3 | 4 | 3 |
 
-The optimal feasible solution is to open only facility B and assign all clients to it.
+The optimum is to open only B, with cost 16.
 
-Its economic cost is
+### Penalty strengths
 
-$$C^{*} = 6 + 5 + 2 + 3 = 16$$
+On this instance, all ground states are feasible when $\lambda_o > 3$ (with $\lambda_a = 10$) and when $\lambda_a > 16/3$ (with $\lambda_o = 10$). At the threshold itself, feasible and infeasible states have the same energy. The experiments use $\lambda_a = \lambda_o = 10$. These thresholds are specific to this instance.
 
-The corresponding BQM contains **8 binary variables**:
+## Results
 
-- 2 facility-opening variables;
-- 6 client-assignment variables.
+### Independent validation
 
----
+Each solution is checked against the constraints of the original problem, not just its QUBO energy:
 
-## Independent validation
+1. every client is assigned exactly once;
+2. every facility with clients is open.
 
-The QUBO formulation is not used to validate itself.
+For small instances, `dimod.ExactSolver` tries every state and gives the true optimum. On the reference instance it returns energy 16 with a feasible solution, which matches $C^{*}=16$. This check matters because the minimum of a QUBO is only useful if the QUBO represents the original problem.
 
-Candidate solutions are checked independently against the constraints of the original optimization problem:
+### Simulated annealing
 
-1. every client must be assigned exactly once;
-2. every facility receiving an assignment must be open.
+The BQM is also solved with `neal.SimulatedAnnealingSampler`. It is stochastic, so each experiment is repeated several times. A **read** is one sampled solution, and a **run** is one call to the sampler with a given number of reads.
 
-For small instances, `dimod.ExactSolver` exhaustively evaluates the binary state space and provides a ground-truth reference.
-
-For the base instance:
-
-```text
-Optimal energy: 16
-Feasible: True
-```
-
-This agrees with the analytically known optimum $C^{*}=16$.
-
-Independent constraint validation is important because obtaining the minimum of a QUBO does not, by itself, prove that the QUBO correctly represents the original constrained problem.
-
----
-
-## Penalty-strength analysis
-
-Penalty coefficients must be sufficiently large to make constraint violations energetically unattractive.
-
-However, unnecessarily large penalties can increase the coefficient range of the QUBO and may be undesirable for finite-precision or hardware-constrained optimization.
-
-The project therefore analyzes the feasibility of the ground state as the penalty strengths are varied.
-
-### Open-facility penalty
-
-With the assignment penalty fixed at $\lambda_a=10$, the reference instance requires
-
-$$\lambda_o > 3$$
-
-for all ground states to be feasible.
-
-At exactly $\lambda_o=3$, feasible and infeasible ground states become degenerate.
-
-### Assignment penalty
-
-With the open-facility penalty fixed at $\lambda_o=10$, the corresponding threshold is
-
-$$\lambda_a > \frac{16}{3}$$
-
-Again, equality produces degeneracy between feasible and infeasible ground states.
-
-The experiments use
-
-$$\lambda_a = \lambda_o = 10$$
-
-which provides a comfortable margin for the tested benchmark instances.
-
-These thresholds are properties of the tested formulation and instance. They should not be interpreted as universal penalty values for arbitrary facility-location problems.
-
----
-
-## Simulated annealing
-
-The BQM is also solved using `neal.SimulatedAnnealingSampler`.
-
-Because simulated annealing is stochastic, the experiments distinguish between individual **reads** and independent **runs**.
-
-A read corresponds to one sampled solution.
-
-A run corresponds to one complete sampler call containing a specified number of reads.
-
-Two quantities are particularly useful.
-
-### Optimal sample rate
-
-The optimal sample rate is the fraction of individual reads that return the known optimum:
+Two metrics are used. The **optimal sample rate** is the fraction of reads that return the known optimum:
 
 $$r_{\mathrm{optimal}} = \frac{N_{\mathrm{optimal\ samples}}}{N_{\mathrm{samples}}}$$
 
-### Run success rate
-
-The run success rate is the fraction of independent runs that contain the optimum at least once:
+The **run success rate** is the fraction of runs that find the optimum at least once:
 
 $$r_{\mathrm{success}} = \frac{N_{\mathrm{successful\ runs}}}{N_{\mathrm{runs}}}$$
 
-These metrics answer different questions.
+They answer different questions. With more reads, a run has more chances to find the optimum, even if each read is just as likely to be optimal as before.
 
-Increasing the number of reads can increase the probability that a run observes the optimum at least once, even if the probability distribution associated with an individual read remains approximately unchanged.
+### Sampling-budget experiment
 
----
+The reference problem is solved with 10, 50, 100, 500 and 1000 reads per run, with 20 runs for each.
 
-## Sampling-budget experiment
-
-The reference problem is solved repeatedly using different numbers of reads per run.
-
-The experiment uses:
-
-```text
-10
-50
-100
-500
-1000
-```
-
-reads per run, with multiple independent runs for each configuration.
-
-### Optimal-sample rate
+#### Optimal sample rate
 
 ![Optimal sample rate](results/figures/annealing_optimal_rate.png)
 
-The optimal sample rate remains approximately stable as the number of reads increases.
+Between 61% and 63% of the reads are optimal, whatever the number of reads. With more reads, this value varies less from run to run, but each read does not get better. The optimum is found in all runs, even with 10 reads.
 
-For this instance, increasing the number of reads therefore does not materially improve the quality distribution of an individual sample.
-
-Instead, collecting more samples primarily reduces the statistical variability between independent runs and increases the opportunity to observe the optimum at least once.
-
-### Sampled energy
+#### Sampled energy
 
 ![Mean sampled energy](results/figures/annealing_mean_energy.png)
 
-The mean sampled energy also remains approximately stable as the sampling budget increases, while its variability between independent runs decreases.
+The mean energy behaves in the same way: it stays around 16.4, and it varies less between runs as reads are added.
 
-This experiment illustrates an important distinction:
+Taking more samples does not change the distribution being sampled; instead, it is better estimated.
 
-> Increasing the number of samples is not equivalent to improving the underlying sampling distribution.
+### Scalability experiment
 
----
-
-## Scalability experiment
-
-A deterministic family of larger facility-location instances is generated by keeping the number of candidate facilities fixed at two and progressively increasing the number of clients.
-
-This design intentionally varies only one dimension of the problem.
-
-The benchmark is therefore a **controlled synthetic scalability experiment**, rather than an attempt to reproduce a realistic logistics dataset.
-
-With $N_f=2$ facilities and $N_c$ clients, the number of binary variables is
+To study scalability, the number of facilities is fixed at two and the number of clients is increased from 3 to 50, that is, from 8 to 102 binary variables:
 
 $$n = N_f + N_c N_f = 2 + 2N_c$$
 
-The corresponding unconstrained binary search space contains
+The number of possible states is $2^n$. The assignment costs repeat the pattern of the reference instance, so these are synthetic instances, not real logistics data.
 
-$$2^n$$
+Simulated annealing uses the same budget for every size: 20 runs of 100 reads. The exact solver is only run up to 22 variables. The optimum $C^{*}$ is computed directly from the two-facility structure and used as the reference.
 
-possible states.
-
-The benchmark scales from:
-
-```text
-3 clients  →   8 binary variables
-50 clients → 102 binary variables
-```
-
-All simulated-annealing instances use the same fixed sampling budget:
-
-```text
-100 reads per run
-20 independent runs
-```
-
-Exact enumeration is restricted to instances containing at most 22 binary variables.
-
-For larger instances, the optimal feasible economic cost is computed analytically using the two-facility structure and is used as the reference value $C^{*}$.
-
----
-
-## Exact-optimum recovery
+### Exact-optimum recovery
 
 ![Exact-optimum recovery](results/figures/scalability_optimal_recovery.png)
 
-As the number of binary variables increases, exact-optimum recovery becomes progressively more difficult under the fixed sampling budget.
+With a fixed budget, the optimum becomes harder to find as the problem grows. Up to 22 variables, it is found in all runs. The run success rate drops to 85% at 32 variables and to 10% at 42, and from 62 variables on the optimum is not observed.
 
-For the smaller instances, every independent run observes the optimum at least once.
+A measured rate of 0% means that no optimal sample appeared within this budget, and it should not be understood as the probability being zero.
 
-At intermediate problem sizes, the run-success rate begins to decline.
+### Solution quality
 
-For the largest tested instances, the exact optimum is not observed during the finite experiment.
-
-A measured optimal rate of $0\%$ should **not** be interpreted as an underlying probability of exactly zero.
-
-It means only that no optimal sample was observed within the experimental sampling budget.
-
----
-
-## Solution quality
-
-Exact-optimum recovery alone does not describe the quality of non-optimal solutions.
-
-A sampler may fail to return the exact optimum while still producing solutions that are very close to it.
-
-For each independent run, the best feasible sampled solution is therefore compared with the known feasible optimum using the relative optimality gap:
+A run that misses the optimum can still give a very good solution. To measure this, the best feasible solution of each run is compared with the optimum using the relative optimality gap:
 
 $$g = \frac{C_{\mathrm{best}} - C_{\mathrm{opt}}}{C_{\mathrm{opt}}}$$
 
-where:
-
-- $C_{\mathrm{best}}$ is the cost of the best feasible solution found in the run;
-- $C_{\mathrm{opt}}$ is the known optimal feasible cost.
-
-### Relative optimality gap
+where $C_{\mathrm{best}}$ is the cost of the best feasible solution found in the run and $C_{\mathrm{opt}}$ is the optimal cost.
 
 ![Relative optimality gap](results/figures/scalability_optimality_gap.png)
-
-Although exact-optimum recovery eventually disappears under the fixed sampling budget, solution quality degrades gradually.
-
-Selected results from the reference experiment are:
 
 | Binary variables | Run success | Mean relative gap |
 |---:|---:|---:|
 | 8 | 100% | 0.00% |
 | 22 | 100% | 0.00% |
-| 32 | 55% | 0.92% |
-| 42 | 30% | 1.67% |
-| 62 | 0% | 3.10% |
-| 82 | 0% | 3.79% |
-| 102 | 0% | 4.77% |
+| 32 | 85% | 0.31% |
+| 42 | 10% | 1.75% |
+| 62 | 0% | 2.86% |
+| 82 | 0% | 4.30% |
+| 102 | 0% | 4.81% |
 
-For the largest tested instance, the known feasible optimum is $C^{*}=130$.
+At 102 variables, the optimal cost is 130 and the best solution of each run costs 136.3 ± 1.2 on average. Feasibility stays close to 100% for all sizes. The optimum is therefore lost much earlier than the ability to find good solutions.
 
-The mean best feasible solution across independent runs was approximately $136.2 \pm 1.0$, corresponding to a mean relative optimality gap of approximately $4.8\%$.
+These values are taken from [`results/scalability_analysis.csv`](results/scalability_analysis.csv). The sampler is not seeded, which may lead to different values among different runs.
 
-Feasibility remained approximately $100\%$ throughout the benchmark.
-
-The experiment therefore distinguishes between two different failure modes:
-
-1. failure to recover the exact optimum;
-2. failure to produce high-quality feasible solutions.
-
-Under the tested fixed sampling budget, exact-optimum recovery deteriorates substantially before the quality of the best feasible solutions deteriorates to the same degree.
-
----
-
-## Runtime behavior
+### Runtime behavior
 
 ![Observed solver runtime](results/figures/scalability_runtime.png)
 
-`dimod.ExactSolver` performs exhaustive enumeration of the binary state space.
+The exact solver checks all $2^n$ states, so its runtime grows exponentially: about 3 s at 22 variables. Simulated annealing draws the same number of samples for every size (20 runs of 100 reads), and takes about 2.6 s at 102 variables, including the analysis of the samples.
 
-The number of candidate states grows as $2^n$ with the number of binary variables $n$.
+This is not a computational speedup: one method explores every state and the other only a fixed number of samples.
 
-The simulated-annealing benchmark, in contrast, uses a fixed sampling budget of $20 \times 100 = 2000$ samples per problem size.
+## Architecture
 
-The runtime curves should therefore **not** be interpreted as evidence of computational speedup.
-
-The two methods perform fundamentally different workloads:
-
-- `ExactSolver` exhaustively enumerates the state space;
-- simulated annealing samples a fixed number of candidate solutions.
-
-The runtime plot is included to illustrate the observed computational behavior of the experimental pipeline, not to claim a solver advantage.
-
----
-
-## Project structure
-
-```text
-qubo-facility-location/
-├── configs/
-│   └── problem_configuration.yml
-│
-├── executables/
-│   ├── analyze_annealing.py
-│   ├── analyze_penalties.py
-│   ├── analyze_scalability.py
-│   ├── plot_annealing.py
-│   ├── plot_scalability.py
-│   └── run_facility_location.py
-│
-├── results/
-│   ├── figures/
-│   │   ├── annealing_mean_energy.png
-│   │   ├── annealing_mean_energy.svg
-│   │   ├── annealing_optimal_rate.png
-│   │   ├── annealing_optimal_rate.svg
-│   │   ├── scalability_optimal_recovery.png
-│   │   ├── scalability_optimal_recovery.svg
-│   │   ├── scalability_optimality_gap.png
-│   │   ├── scalability_optimality_gap.svg
-│   │   ├── scalability_runtime.png
-│   │   └── scalability_runtime.svg
-│   ├── annealing_analysis.csv
-│   └── scalability_analysis.csv
-│
-├── scripts/
-│   └── run_checks.py
-│
-├── src/
-│   ├── analysis.py
-│   ├── annealing_analysis.py
-│   ├── benchmark.py
-│   ├── build_facility_location.py
-│   ├── configuration.py
-│   ├── constraint_validation.py
-│   ├── penalty_analysis.py
-│   └── solvers.py
-│
-├── tests/
-├── environment.yml
-└── README.md
+```mermaid
+flowchart TD
+    U[Browser] --> F[Streamlit frontend]
+    F <-->|HTTP / JSON| A[FastAPI backend]
+    A --> W[Application layer]
+    W --> C[Optimization core]
+    W --> M[Analysis and metrics]
+    C --> E[Exact solver]
+    C --> S[Simulated annealing]
 ```
 
----
+The code is organised in layers:
 
-## Installation
+- `src/core`: the QUBO model, the solvers and the constraint checks. It does not depend on the web code, so it can be used directly from Python.
+- `src/application`: input validation and decoding of the solutions.
+- `src/analysis`: metrics, experiments and plots.
+- `api` and `frontend`: the FastAPI backend and the Streamlit interface.
 
-Create the Conda environment:
+With Docker Compose, the backend and the frontend run as two services, and only the frontend is accessible from the host, at `127.0.0.1:8501`.
+
+## API
+
+The backend is a REST API built with FastAPI. When it is running locally (see [Development](#development)), a problem can be solved with:
+
+```bash
+curl -X POST http://127.0.0.1:8000/optimization/solve \
+    -H "Content-Type: application/json" \
+    -d '{
+        "opening_costs": [8.0, 6.0],
+        "assignment_costs": [[2.0, 5.0], [3.0, 2.0], [4.0, 3.0]],
+        "assignment_penalty_strength": 10.0,
+        "open_penalty_strength": 10.0,
+        "solver": "exact"
+    }'
+```
+
+The `solver` field can be `exact` or `simulated_annealing` (the default), and `num_reads` sets the number of reads of the latter. Invalid requests return 422, and a request sent while another one is being solved returns 503. The full schema is available at http://127.0.0.1:8000/docs.
+
+With Docker Compose, the API is not accessible from the host.
+
+## Development
+
+The project uses Python 3.11 and Conda. The environment is created with:
 
 ```bash
 conda env create -f environment.yml
 conda activate qubo-facility-location
 ```
 
-If the environment already exists:
+The backend and the frontend are started in two terminals:
 
 ```bash
-conda env update -n qubo-facility-location -f environment.yml --prune
+python -m uvicorn api.main:app --reload
+python -m streamlit run frontend/app.py
 ```
 
----
-
-## Running the project
-
-### Run the reference problem
+The experiments and figures are reproduced with the following commands. The analysis and plotting ones overwrite files in `results/`.
 
 ```bash
 python -m executables.run_facility_location
-```
-
-### Analyze penalty strengths
-
-```bash
 python -m executables.analyze_penalties
-```
-
-### Analyze the simulated-annealing sampling budget
-
-```bash
 python -m executables.analyze_annealing
-```
-
-### Run the scalability benchmark
-
-```bash
 python -m executables.analyze_scalability
-```
-
-### Regenerate the figures
-
-```bash
 python -m executables.plot_annealing
 python -m executables.plot_scalability
 ```
 
-The analysis executables write numerical results to CSV files under `results/`.
-
-The plotting executables read those CSV files and generate both:
-
-- PNG figures for convenient rendering in GitHub;
-- SVG figures for vector-based editing and presentation use.
-
----
-
-## Quality checks
-
-The repository includes unit and integration tests together with static-analysis checks.
-
-Run the complete validation pipeline with:
+Pylint, Mypy, the tests and the coverage check are run with:
 
 ```bash
 python scripts/run_checks.py
 ```
 
-The validation pipeline includes:
+There are 138 tests, with a combined coverage of 99.35%. GitHub Actions runs these checks, builds and tests the Docker images, and audits the dependencies.
 
-- `unittest`;
-- code coverage;
-- `mypy`;
-- `pylint`.
+## Limitations
 
-This keeps numerical experiments separate from software-quality validation.
-
----
-
-## Solver backends
-
-The current reproducible baseline uses:
-
-- `dimod.ExactSolver` for exhaustive validation;
-- `neal.SimulatedAnnealingSampler` for annealing-based experiments.
-
-The optimization formulation is represented as a standard `dimod.BinaryQuadraticModel`.
-
-This keeps the problem formulation decoupled from a specific sampler implementation and makes it possible to connect alternative BQM-compatible backends without rewriting the mathematical model.
-
-The environment also includes the Dynex SDK, although the reproducible experiments presented in this repository use the exact and simulated-annealing baselines described above.
-
----
-
-## Key takeaways
-
-This project is intentionally small enough for the complete optimization pipeline to remain inspectable.
-
-Its purpose is not to claim an advantage for a particular solver, but to demonstrate a rigorous workflow for QUBO-based combinatorial optimization:
-
-1. formulate the original constrained optimization problem;
-2. define an explicit binary encoding;
-3. encode constraints using quadratic penalties;
-4. compile the symbolic Hamiltonian into a BQM;
-5. validate candidate solutions independently from the QUBO;
-6. study penalty-strength sufficiency and degeneracy;
-7. establish exact ground truth where exhaustive enumeration remains practical;
-8. evaluate stochastic sampling through repeated experiments;
-9. distinguish feasibility, exact-optimum recovery, and solution quality;
-10. analyze scaling without interpreting heuristic-versus-exhaustive runtime differences as computational speedup.
-
-The scalability experiment illustrates why evaluating a stochastic optimizer using only exact-optimum recovery can be misleading.
-
-Under a fixed sampling budget, exact-optimum recovery deteriorates as the problem grows, while feasibility remains close to $100\%$. Even when the exact optimum is no longer observed, simulated annealing continues to produce feasible solutions whose quality degrades gradually, reaching a mean relative optimality gap below $5\%$ at 102 binary variables.
+- The benchmark instances are synthetic.
+- Only classical solvers are used, and the results show no quantum advantage or speedup.
+- Simulated annealing does not guarantee the optimum, and the penalty strengths do not guarantee feasibility on other instances.
+- The application accepts up to 16 variables with the exact solver, and up to 1000 variables and 1000 reads with simulated annealing.
+- It is meant for local use: there is no authentication, and the history is lost with the session.
+- Transitive dependencies are not locked.
+- The frontend audit ignores the Pillow vulnerability `CVE-2026-137940`. As of December 22, 2026, no patched version had been identified, and no direct use of the affected functionality was found. This must be reviewed before any public deployment, and when a patched version is available.
